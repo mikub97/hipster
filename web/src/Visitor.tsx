@@ -1,0 +1,26 @@
+import { useState } from 'preact/hooks'
+import { Dialog } from './Dialog'
+import { Head } from './Head'
+import { Logo } from './Logo'
+import { PhoneApp } from './PhoneApp'
+import { SyncPanel, type Sync } from './SyncPanel'
+
+/** Strona dla graczy. Gry zmienia tylko osoba z kluczem do repozytorium. */
+export function Visitor({ sync }: { sync: Sync }) {
+  const [entering, setEntering] = useState(false)
+  return (
+    <div class="scene sun">
+      <header class="top"><span class="home"><Logo /></span><div class="side"><PhoneApp primary /></div></header>
+      <main class="split">
+        <div class="split-text">
+          <h1>Posłuchaj. Zgadnij rok.</h1>
+          <p class="lead">Hipster to karciana gra muzyczna. Skanujesz kod z karty, Spotify gra utwór, a wy ustalacie, z którego jest roku.</p>
+          <p class="lead">Pierwsza talia jest w przygotowaniu.</p>
+          <button class="link" onClick={() => setEntering(true)}>Wejście dla twórcy gry</button>
+        </div>
+        <Head />
+      </main>
+      {entering && <Dialog title="Wejście dla twórcy gry" onClose={() => setEntering(false)}><SyncPanel sync={sync} /></Dialog>}
+    </div>
+  )
+}

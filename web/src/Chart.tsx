@@ -48,8 +48,8 @@ export function Chart({ cards, showYears }: { cards: Card[]; showYears: boolean 
           return (
             <div class="column" onPointerEnter={() => setActive(key)} onPointerDown={() => setActive(key)}>
               <div class="plot">
-                {!byYear && <span class="value">{count || ''}</span>}
-                <div class={active === key ? 'bar active' : 'bar'} style={{ height: `${(count / top) * 100}%` }} />
+                {!byYear && <span class="bar-value">{count || ''}</span>}
+                <div class={active === key ? 'fill active' : 'fill'} style={{ height: `${(count / top) * 100}%` }} />
               </div>
               <span class="tick">{key % every === 0 ? (key) : ''}</span>
             </div>

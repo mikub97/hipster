@@ -1,10 +1,11 @@
 import { isTrackId, type Card } from './deck'
+import { isGameId, MAIN_GAME } from './storage'
 import type { YearCache } from './years'
 
-// Zapis między urządzeniami: jeden plik w prywatnym repozytorium na GitHubie.
+// Zapis między urządzeniami: każda gra ma swój plik w prywatnym repozytorium na GitHubie.
 // Strona publiczna nie zna klucza dostępu, każdy wkleja własny.
 
-/** Wszystko, co ma być takie samo na każdym urządzeniu. */
+/** Wszystko, co ma być takie samo na każdym urządzeniu. Wyniki z MusicBrainz są wspólne, więc leżą tylko w pliku pierwszej gry. */
 export interface SharedState {
   name: string
   cards: Card[]
@@ -18,7 +19,8 @@ export interface Connection {
 }
 
 const API = 'https://api.github.com'
-const FILE = 'hipster.json'
+const MAIN_FILE = 'hipster.json'
+const fileOf = (id: string) => (id === MAIN_GAME ? MAIN_FILE : `gra-${id}.json`)
 const VERSION = 1
 const ATTEMPTS = 4
 
@@ -93,7 +95,7 @@ async function request(connection: Connection, path: string, init: RequestInit =
     throw new Error('Brak połączenia z GitHubem. Zmiany są w tej przeglądarce, zapiszę je później.')
   }
   if (response.status === 401) throw new Error('GitHub nie przyjmuje klucza dostępu. Pewnie wygasł, więc utwórz nowy i połącz ponownie.')
-  if (response.status === 403 && init.method === 'PUT') throw new Error('Ten klucz nie pozwala zapisywać. Ustaw w nim uprawnienie Contents: Read and write.')
+  if (response.status === 403 && init.method) throw new Error('Ten klucz nie pozwala zapisywać. Ustaw w nim uprawnienie Contents: Read and write.')
   if (response.status === 403 || response.status === 429) throw new Error('GitHub odrzucił zapytanie, być może z powodu limitu. Spróbuję ponownie później.')
   return response
 }
@@ -107,8 +109,8 @@ export async function checkConnection(connection: Connection): Promise<void> {
   if (!(await response.json()).private) throw new Error(`Repozytorium ${connection.repo} jest publiczne, więc gracze zobaczyliby w nim lata. Wybierz prywatne.`)
 }
 
-async function pull(connection: Connection): Promise<{ state: SharedState | null; sha?: string }> {
-  const response = await request(connection, `/contents/${FILE}`)
+async function pull(connection: Connection, file: string): Promise<{ state: SharedState | null; sha?: string }> {
+  const response = await request(connection, `/contents/${file}`)
   if (response.status === 404) return { state: null }
   if (!response.ok) throw new Error(`GitHub odpowiedział błędem ${response.status}.`)
   const { sha, content, encoding } = await response.json()
@@ -121,17 +123,17 @@ async function pull(connection: Connection): Promise<{ state: SharedState | null
   try {
     data = JSON.parse(text)
   } catch {
-    throw new Error(`Plik ${FILE} na GitHubie jest uszkodzony. Przywróć jego poprzednią wersję z historii repozytorium.`)
+    throw new Error(`Plik ${file} na GitHubie jest uszkodzony. Przywróć jego poprzednią wersję z historii repozytorium.`)
   }
   if (data?.version !== VERSION || !Array.isArray(data.cards)) throw new Error('Dane na GitHubie zapisała nowsza wersja strony. Odśwież stronę.')
   return { sha, state: { name: String(data.name ?? ''), cards: data.cards.filter((card: Card) => isTrackId(card?.id)), years: data.years ?? {} } }
 }
 
-async function push(connection: Connection, state: SharedState, sha?: string): Promise<void> {
+async function push(connection: Connection, file: string, state: SharedState, sha?: string): Promise<void> {
   const bytes = new TextEncoder().encode(JSON.stringify({ version: VERSION, ...state }))
   let binary = ''
   for (let start = 0; start < bytes.length; start += 0x8000) binary += String.fromCharCode(...bytes.subarray(start, start + 0x8000))
-  const response = await request(connection, `/contents/${FILE}`, { method: 'PUT', body: JSON.stringify({ message: 'Zapis z generatora', content: btoa(binary), sha }) })
+  const response = await request(connection, `/contents/${file}`, { method: 'PUT', body: JSON.stringify({ message: 'Zapis z generatora', content: btoa(binary), sha }) })
   // Ktoś zapisał w międzyczasie: 409 przy nieaktualnym sha, 422 przy jego braku.
   if (response.status === 409 || response.status === 422) throw new Conflict()
   if (response.status === 404) throw new Error(`Nie mogę zapisać w ${connection.repo}. Sprawdź, czy klucz ma uprawnienie Contents: Read and write.`)
@@ -142,15 +144,16 @@ async function push(connection: Connection, state: SharedState, sha?: string): P
  * Pobiera zmiany z innych urządzeń, łączy je z tutejszymi i zapisuje wynik.
  * Funkcja local jest wołana dopiero po pobraniu, więc widzi też zmiany z ostatniej chwili.
  */
-export async function synchronize(connection: Connection, base: () => SharedState | null, local: () => SharedState, apply: (state: SharedState) => void): Promise<SharedState> {
+export async function synchronize(connection: Connection, base: () => SharedState | null, local: () => SharedState, apply: (state: SharedState) => void, id = MAIN_GAME): Promise<SharedState> {
+  const file = fileOf(id)
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-    const { state: remote, sha } = await pull(connection)
+    const { state: remote, sha } = await pull(connection, file)
     const mine = local()
     const merged = remote ? merge(base(), mine, remote) : mine
     if (!sameState(merged, mine)) apply(merged)
     if (remote && sameState(merged, remote)) return merged
     try {
-      await push(connection, merged, sha)
+      await push(connection, file, merged, sha)
       return merged
     } catch (error) {
       if (!(error instanceof Conflict)) throw error
@@ -159,4 +162,75 @@ export async function synchronize(connection: Connection, base: () => SharedStat
     }
   }
   throw new Error('Inne urządzenie zapisuje w tej samej chwili. Spróbuję ponownie później.')
+}
+
+/** Id gier zapisanych na GitHubie. */
+export async function listGames(connection: Connection): Promise<string[]> {
+  const response = await request(connection, '/contents/')
+  if (response.status === 404) {
+    // Tak samo odpowiada puste repozytorium i takie, do którego klucz stracił dostęp. Drugi przypadek to błąd, a nie brak gier.
+    await checkConnection(connection)
+    return []
+  }
+  if (!response.ok) throw new Error(`GitHub odpowiedział błędem ${response.status}.`)
+  const files: { name: string }[] = await response.json()
+  return files.flatMap(({ name }) => (name === MAIN_FILE ? [MAIN_GAME] : (/^gra-(.+)\.json$/.exec(name)?.slice(1) ?? []))).filter(isGameId)
+}
+
+/** Usuwa grę z GitHuba. Zwraca false i niczego nie usuwa, gdy inne urządzenie zmieniło ją po ostatnim połączeniu. */
+export async function deleteGame(connection: Connection, id: string, base: SharedState | null): Promise<boolean> {
+  const { state, sha } = await pull(connection, fileOf(id))
+  if (!state) return true
+  if (!base || !sameGame(state, base)) return false
+  const response = await request(connection, `/contents/${fileOf(id)}`, { method: 'DELETE', body: JSON.stringify({ message: 'Usunięcie gry', sha }) })
+  if (response.status === 409) return false
+  if (!response.ok && response.status !== 404) throw new Error(`Nie udało się usunąć gry z GitHuba (błąd ${response.status}).`)
+  return true
+}
+
+/** Te same karty i nazwa, bez względu na wyniki z MusicBrainz. */
+export const sameGame = (a: SharedState, b: SharedState) => sameState({ ...a, years: {} }, { ...b, years: {} })
+
+export interface GameStore {
+  ids: () => string[]
+  read: (id: string) => SharedState
+  /** Zapisuje stan po połączeniu. Dodaje grę, której tu jeszcze nie ma. */
+  apply: (id: string, state: SharedState) => void
+  drop: (id: string) => void
+  synced: { load: (id: string) => SharedState | null; save: (id: string, state: SharedState) => void; forget: (id: string) => void }
+  deleted: { load: () => string[]; save: (ids: string[]) => void }
+}
+
+/** Uzgadnia, które gry istnieją, i zwraca id tych, które trzeba potem połączyć. */
+async function matchGames(connection: Connection, store: GameStore): Promise<string[]> {
+  const there = new Set(await listGames(connection))
+  for (const id of store.deleted.load()) {
+    if (there.has(id) && (await deleteGame(connection, id, store.synced.load(id)))) there.delete(id)
+    // Gra zmieniona w międzyczasie na innym urządzeniu wraca, tak samo jak zmieniona karta.
+    store.synced.forget(id)
+    store.deleted.save(store.deleted.load().filter((other) => other !== id))
+  }
+  for (const id of store.ids()) {
+    if (id === MAIN_GAME || there.has(id)) continue
+    const base = store.synced.load(id)
+    if (!base) continue
+    // Pliku już nie ma, więc usunęło go inne urządzenie. Gra zmieniona tutaj zostaje i zapisze się od nowa.
+    // Bez pliku pierwszej gry to repozytorium zaczęte od nowa, a wtedy nic nie zostało usunięte celowo.
+    if (there.has(MAIN_GAME) && sameGame(base, store.read(id))) store.drop(id)
+    store.synced.forget(id)
+  }
+  return [...new Set([...store.ids(), ...there])]
+}
+
+/** Łączy wszystkie gry, także dodane i usunięte na innych urządzeniach. */
+export async function syncGames(connection: Connection, store: GameStore): Promise<void> {
+  for (const id of await matchGames(connection, store)) {
+    if (store.deleted.load().includes(id)) continue
+    const known = store.ids().includes(id)
+    const state = await synchronize(connection, () => store.synced.load(id), () => store.read(id), (next) => {
+      // Gra usunięta tutaj w trakcie łączenia nie może wrócić.
+      if (!known || store.ids().includes(id)) store.apply(id, next)
+    }, id)
+    if (store.ids().includes(id)) store.synced.save(id, state)
+  }
 }

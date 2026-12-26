@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { forgetConnection, loadConnection, loadSynced, saveConnection, saveSynced } from './storage'
-import { checkConnection, sameState, synchronize, type SharedState } from './sync'
+import { forgetConnection, loadConnection, saveConnection } from './storage'
+import { checkConnection, sameState, syncGames, type GameStore } from './sync'
 import { message } from './text'
 
 /** Tyle ciszy po ostatniej zmianie, zanim strona zapisze dane. */
@@ -10,13 +10,18 @@ const STALE_MS = 30_000
 
 export type SyncStatus = { kind: 'off' | 'waiting' | 'busy' } | { kind: 'saved'; at: number } | { kind: 'error'; text: string }
 
-/** Utrzymuje ten sam stan na wszystkich urządzeniach, jeśli podano klucz do GitHuba. */
-export function useSync(state: SharedState, read: () => SharedState, apply: (state: SharedState) => void) {
+/** Utrzymuje te same gry na wszystkich urządzeniach, jeśli podano klucz do GitHuba. Changed zmienia się po każdej zmianie danych. */
+export function useSync(store: GameStore, changed: unknown[]) {
   const [connection, setConnection] = useState(loadConnection)
   const [status, setStatus] = useState<SyncStatus>({ kind: connection ? 'waiting' : 'off' })
   const running = useRef(false)
   const again = useRef(false)
   const lastRun = useRef(0)
+
+  const dirty = () => store.deleted.load().length > 0 || store.ids().some((id) => {
+    const synced = store.synced.load(id)
+    return !synced || !sameState(synced, store.read(id))
+  })
 
   async function run(target = connection) {
     if (!target) return
@@ -28,7 +33,7 @@ export function useSync(state: SharedState, read: () => SharedState, apply: (sta
     running.current = true
     setStatus({ kind: 'busy' })
     try {
-      saveSynced(await synchronize(target, loadSynced, read, apply))
+      await syncGames(target, store)
       setStatus({ kind: 'saved', at: Date.now() })
     } catch (error) {
       setStatus({ kind: 'error', text: message(error) })
@@ -55,16 +60,15 @@ export function useSync(state: SharedState, read: () => SharedState, apply: (sta
   }, [])
 
   useEffect(() => {
-    if (!connection) return
-    const synced = loadSynced()
-    if (synced && sameState(synced, read())) return
+    if (!connection || !dirty()) return
     setStatus((now) => (now.kind === 'busy' ? now : { kind: 'waiting' }))
     const timer = setTimeout(() => void latest.current(), DELAY_MS)
     return () => clearTimeout(timer)
-  }, [state.name, state.cards, state.years, connection])
+  }, [...changed, connection])
 
   return {
     status,
+    connected: connection !== null,
     repo: connection?.repo ?? '',
     syncNow: () => void run(),
     async connect(repo: string, token: string) {
@@ -97,7 +101,7 @@ export function syncText(status: SyncStatus): string {
 /** Właściciela podaje workflow, bo strona może mieć własną domenę. */
 const owner: string = import.meta.env.VITE_OWNER ?? ''
 const TOKEN_URL = 'https://github.com/settings/personal-access-tokens/new?' + new URLSearchParams({
-  name: 'Hipster', description: 'Zapis talii z generatora kart', expires_in: '366', contents: 'write', ...(owner && { target_name: owner }),
+  name: 'Hipster', description: 'Zapis gier z generatora kart', expires_in: '366', contents: 'write', ...(owner && { target_name: owner }),
 })
 
 export function SyncPanel({ sync }: { sync: Sync }) {
@@ -121,11 +125,10 @@ export function SyncPanel({ sync }: { sync: Sync }) {
   }
 
   return (
-    <section class="wide" id="zapis">
-      <h2>Zapis między urządzeniami</h2>
+    <div class="stack">
       {status.kind === 'off' ? (
         <>
-          <p>Połącz stronę z prywatnym repozytorium na GitHubie, a talia, sprawdzone lata i wyniki z MusicBrainz będą takie same na każdym urządzeniu.</p>
+          <p>Gry leżą w prywatnym repozytorium na GitHubie. Z kluczem dostępu zmienisz je na każdym swoim urządzeniu.</p>
           <details>
             <summary>Skąd wziąć klucz dostępu</summary>
             <ol>
@@ -146,7 +149,7 @@ export function SyncPanel({ sync }: { sync: Sync }) {
                 <input type="password" value={token} onInput={(event) => setToken(event.currentTarget.value)} placeholder="github_pat_…" autocomplete="off" />
               </label>
             </div>
-            <div class="actions">
+            <div class="actions spaced">
               <button class="primary" disabled={busy || !repo.trim() || !token.trim()}>{busy ? 'Łączę…' : 'Połącz'}</button>
               <span class="hint">Klucz zostaje w tej przeglądarce. Wklejaj go tylko na swoich urządzeniach.</span>
             </div>
@@ -160,10 +163,10 @@ export function SyncPanel({ sync }: { sync: Sync }) {
             <button disabled={status.kind === 'busy'} onClick={sync.syncNow}>Zapisz teraz</button>
             <button onClick={sync.disconnect}>Odłącz to urządzenie</button>
           </div>
-          <p class="hint">Po odłączeniu dane zostają i tutaj, i na GitHubie. Wcześniejsze wersje talii są w historii repozytorium.</p>
+          <p class="hint">Po odłączeniu dane zostają i tutaj, i na GitHubie. Wcześniejsze wersje gier są w historii repozytorium.</p>
         </>
       )}
       {error && <p class="alert" role="alert">{error}</p>}
-    </section>
+    </div>
   )
 }

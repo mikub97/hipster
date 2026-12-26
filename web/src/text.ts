@@ -8,3 +8,4 @@ export function plural(count: number, one: string, few: string, many: string): s
 
 export const cardCount = (count: number) => plural(count, 'karta', 'karty', 'kart')
 export const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
+export const splitTags = (text: string) => [...new Set(text.split(',').map((tag) => tag.trim()).filter(Boolean))]

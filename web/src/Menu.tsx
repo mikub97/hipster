@@ -1,0 +1,45 @@
+import { serializeDeck } from './deck'
+import { Dialog } from './Dialog'
+import { download } from './download'
+import { gameName, MAIN_GAME, type Game } from './storage'
+import { SyncPanel, type Sync } from './SyncPanel'
+
+interface Props {
+  /** Brak gry oznacza, że menu otwarto na półce z grami. */
+  game?: Game
+  rename: (name: string) => void
+  remove: () => void
+  clear: () => void
+  sync: Sync
+  onClose: () => void
+}
+
+/** Rzeczy potrzebne rzadko: nazwa, kopia w pliku, zapis na GitHubie i usuwanie. */
+export function Menu({ game, rename, remove, clear, sync, onClose }: Props) {
+  const chosen = game?.cards.filter((card) => card.selected) ?? []
+  return (
+    <Dialog title={game ? gameName(game) : 'Zapis gier'} onClose={onClose}>
+      {game && (
+        <>
+          <label class="field">
+            Nazwa gry
+            <input value={game.name} placeholder={gameName({ ...game, name: '' })} maxLength={60} onChange={(event) => rename(event.currentTarget.value.trim())} />
+          </label>
+          <div class="actions">
+            <button disabled={!chosen.length} onClick={() => download(serializeDeck(gameName(game), chosen), 'application/json', gameName(game), 'json')}>Pobierz talię do pliku</button>
+            <span class="hint">Do pliku trafiają tylko karty z talii.</span>
+          </div>
+          <h3>Zapis między urządzeniami</h3>
+        </>
+      )}
+      <SyncPanel sync={sync} />
+      {game && (
+        <div class="actions">
+          {game.id === MAIN_GAME
+            ? <button class="link danger" disabled={!game.cards.length} onClick={clear}>Usuń wszystkie karty z gry</button>
+            : <button class="link danger" onClick={remove}>Usuń grę</button>}
+        </div>
+      )}
+    </Dialog>
+  )
+}

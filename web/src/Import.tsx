@@ -1,17 +1,21 @@
 import { useEffect, useState } from 'preact/hooks'
 import type { UpdateCards } from './App'
 import { parseExportify } from './csv'
-import { addTracks, mergeDeck, parseDeck, type Skipped, type Track } from './deck'
+import { addTracks, mergeDeck, parseDeck, type Card, type Skipped, type Track } from './deck'
+import { Head } from './Head'
+import { Icon } from './Icon'
 import { parseLinks } from './links'
 import { isLoggedIn, login, LoginNeeded, logout, myPlaylists, playlistTracks, tracksByIds, type Playlist } from './spotify'
-import { cardCount, message, plural } from './text'
+import { rememberPlace } from './storage'
+import { message, plural } from './text'
 
 interface Props {
   update: UpdateCards
   onDeckName: (name: string) => void
   loggedIn: boolean
   setLoggedIn: (value: boolean) => void
-  empty: boolean
+  cards: Card[]
+  deckLink: string
 }
 
 interface Report {
@@ -20,10 +24,9 @@ interface Report {
   errors: string[]
 }
 
-const SOURCES = { spotify: 'Playlisty Spotify', csv: 'Plik CSV', links: 'Linki', deck: 'Plik talii' }
-type Source = keyof typeof SOURCES
+type Source = 'spotify' | 'links' | 'file'
 
-export function Import({ update, onDeckName, loggedIn, setLoggedIn, empty }: Props) {
+export function Import({ update, onDeckName, loggedIn, setLoggedIn, cards, deckLink }: Props) {
   const [source, setSource] = useState<Source>('spotify')
   const [person, setPerson] = useState('')
   const [playlists, setPlaylists] = useState<Playlist[] | null>(null)
@@ -51,7 +54,7 @@ export function Import({ update, onDeckName, loggedIn, setLoggedIn, empty }: Pro
     let summary = ''
     update((cards) => {
       const result = addTracks(cards, tracks, person.trim())
-      summary = `Dodano: ${cardCount(result.added)}.` + (result.repeated ? ` Już na liście: ${result.repeated}.` : '')
+      summary = `Nowe utwory: ${result.added}.` + (result.repeated ? ` Już zebrane: ${result.repeated}.` : '')
       return result.cards
     }, 'import')
     return summary
@@ -86,11 +89,13 @@ export function Import({ update, onDeckName, loggedIn, setLoggedIn, empty }: Pro
     return add(found.tracks)
   })
 
-  const importFiles = (input: HTMLInputElement, read: (text: string, result: Report) => string) => run('Czytam plik…', async (result) => {
+  /** Plik talii to JSON, wszystko inne czytam jako CSV z exportify.net. */
+  const importFiles = (input: HTMLInputElement) => run('Czytam plik…', async (result) => {
     const texts: string[] = []
     for (const file of input.files ?? []) {
       try {
-        texts.push(read(await file.text(), result))
+        const text = await file.text()
+        texts.push(/^\uFEFF?\s*\{/.test(text) ? readDeck(text, result) : readCsv(text, result))
       } catch (error) {
         result.errors.push(`${file.name}: ${message(error)}`)
       }
@@ -111,82 +116,71 @@ export function Import({ update, onDeckName, loggedIn, setLoggedIn, empty }: Pro
     let summary = ''
     update((cards) => {
       const merged = mergeDeck(cards, deck.cards)
-      summary = `Wczytano „${deck.name || 'talię bez nazwy'}”. Dodano: ${cardCount(merged.added)}.` + (merged.updated ? ` Zastąpiono: ${merged.updated}.` : '')
+      summary = `Wczytano „${deck.name || 'talię bez nazwy'}”. Nowe utwory: ${merged.added}.` + (merged.updated ? ` Zastąpione wersją z pliku: ${merged.updated}.` : '')
       return merged.cards
     }, 'wczytanie talii')
     onDeckName(deck.name)
     return summary
   }
 
+  const toggle = (id: string) => setChosen((set) => new Set(set.has(id) ? [...set].filter((other) => other !== id) : [...set, id]))
+  const readable = playlists?.filter((playlist) => playlist.readable) ?? []
+  const locked = playlists?.filter((playlist) => !playlist.readable) ?? []
+  const totals = readable.filter((playlist) => chosen.has(playlist.id)).map((playlist) => playlist.total)
+  const total = totals.includes(null) ? 0 : totals.reduce<number>((sum, count) => sum + count!, 0)
+
   const loginPrompt = (
     <>
-      <p>Zaloguj się, żeby pobrać dane ze Spotify. Strona dostanie tylko zgodę na odczyt playlist.</p>
-      <button class="primary" onClick={() => void login()}>Zaloguj się do Spotify</button>
+      <p class="lead">Połącz stronę ze Spotify, żeby wybrać swoje playlisty. Dostanie tylko zgodę na ich odczyt.</p>
+      <button class="primary big" onClick={() => { rememberPlace(); void login() }}>Połącz ze Spotify</button>
     </>
   )
+  const personField = (
+    <label class="field">
+      Czyje to utwory? (opcjonalnie)
+      <input value={person} onInput={(event) => setPerson(event.currentTarget.value)} placeholder="np. Ola" />
+    </label>
+  )
+  const other = (key: Source, label: string) => source !== key && <button class="link" onClick={() => { setSource(key); setReport(null) }}>{label}</button>
 
   return (
-    <section>
-      <h2>Dodaj utwory</h2>
-      <div class="tabs" role="tablist">
-        {Object.entries(SOURCES).map(([key, label]) => (
-          <button role="tab" aria-selected={source === key} onClick={() => setSource(key as Source)}>{label}</button>
-        ))}
-      </div>
-
-      <div class="tab-body">
-        {source !== 'deck' && (
-          <label class="field">
-            Czyje to utwory? (opcjonalnie)
-            <input value={person} onInput={(event) => setPerson(event.currentTarget.value)} placeholder="np. Ola" />
-          </label>
-        )}
+    <main class="split">
+      <div class="split-text">
+        <h1>Skąd bierzemy muzykę?</h1>
 
         {source === 'spotify' && (loggedIn ? (
           <>
             {playlists && (
               <ul class="playlists">
-                {playlists.map((playlist) => (
+                {readable.map((playlist) => (
                   <li>
-                    <label class={playlist.readable ? '' : 'disabled'}>
-                      <input
-                        type="checkbox"
-                        disabled={!playlist.readable || !!busy}
-                        checked={chosen.has(playlist.id)}
-                        onChange={() => setChosen((set) => new Set(set.has(playlist.id) ? [...set].filter((id) => id !== playlist.id) : [...set, playlist.id]))}
-                      />
+                    <label>
+                      <input type="checkbox" disabled={!!busy} checked={chosen.has(playlist.id)} onChange={() => toggle(playlist.id)} />
                       <span class="name">{playlist.name}</span>
-                      <span class="meta">{playlist.readable ? (playlist.total ?? '') : `cudza: ${playlist.owner}`}</span>
+                      <span>{playlist.total ?? ''}</span>
                     </label>
                   </li>
                 ))}
-                {!playlists.length && <li class="hint">Na tym koncie nie ma playlist.</li>}
+                {!readable.length && <li class="nothing">Na tym koncie nie ma własnych playlist.</li>}
               </ul>
             )}
-            {playlists?.some((playlist) => !playlist.readable) && (
-              <p class="hint">
-                Zawartości cudzych playlist Spotify nie udostępnia. Skopiuj taką playlistę do własnej (w Spotify: zaznacz utwory i dodaj je do nowej playlisty) albo użyj pliku CSV.
-              </p>
-            )}
+            {chosen.size > 0 && personField}
             <div class="actions">
-              <button class="primary" disabled={!chosen.size || !!busy} onClick={importPlaylists}>
-                Dodaj utwory{chosen.size > 0 && ` z ${plural(chosen.size, 'playlisty', 'playlist', 'playlist')}`}
+              <button class="primary big" disabled={!chosen.size || !!busy} onClick={importPlaylists}>
+                {total ? `Dodaj ${plural(total, 'utwór', 'utwory', 'utworów')}` : 'Dodaj utwory'} <Icon name="next" />
               </button>
-              <button disabled={!!busy} onClick={loadPlaylists}>Odśwież listę</button>
-              <button onClick={() => { logout(); setLoggedIn(false); setPlaylists(null) }}>Wyloguj</button>
             </div>
+            {locked.length > 0 && (
+              <details>
+                <summary>Nie widzisz playlisty? {plural(locked.length, 'cudza jest niedostępna', 'cudze są niedostępne', 'cudzych jest niedostępnych')}</summary>
+                <div class="stack">
+                  <p>Spotify nie udostępnia zawartości cudzych playlist. Skopiuj taką do własnej (w Spotify zaznacz utwory i dodaj je do nowej playlisty) albo wczytaj ją z pliku CSV.</p>
+                  <ul>{locked.map((playlist) => <li>{playlist.name} <span class="hint">{playlist.owner}</span></li>)}</ul>
+                </div>
+              </details>
+            )}
           </>
         ) : loginPrompt)}
-
-        {source === 'csv' && (
-          <>
-            <p>Na stronie <a href="https://exportify.net" target="_blank" rel="noreferrer">exportify.net</a> pobierz playlistę jako CSV i wybierz ten plik tutaj. Logowanie na tej stronie nie jest potrzebne.</p>
-            <label class="file button">
-              Wybierz pliki CSV
-              <input type="file" accept=".csv,text/csv" multiple disabled={!!busy} onChange={(event) => void importFiles(event.currentTarget, readCsv)} />
-            </label>
-          </>
-        )}
 
         {source === 'links' && (loggedIn ? (
           <>
@@ -194,29 +188,43 @@ export function Import({ update, onDeckName, loggedIn, setLoggedIn, empty }: Pro
               Linki do utworów, po jednym w wierszu
               <textarea rows={6} value={links} onInput={(event) => setLinks(event.currentTarget.value)} placeholder="https://open.spotify.com/track/…" />
             </label>
-            <button class="primary" disabled={!links.trim() || !!busy} onClick={importLinks}>Dodaj utwory</button>
+            {links.trim() && personField}
+            <div class="actions"><button class="primary big" disabled={!links.trim() || !!busy} onClick={importLinks}>Dodaj utwory <Icon name="next" /></button></div>
           </>
         ) : loginPrompt)}
 
-        {source === 'deck' && (
+        {source === 'file' && (
           <>
-            <p>Wczytaj talię zapisaną wcześniej na tej stronie. Karty dołączą do obecnej listy, a powtórzone zostaną zastąpione wersją z pliku.</p>
-            <label class="file button">
-              Wybierz plik deck.json
-              <input type="file" accept=".json,application/json" multiple disabled={!!busy} onChange={(event) => void importFiles(event.currentTarget, readDeck)} />
+            <p class="lead">Wybierz playlistę pobraną jako CSV z <a href="https://exportify.net" target="_blank" rel="noreferrer">exportify.net</a> albo plik talii z tej strony.</p>
+            {personField}
+            <label class="file button primary big">
+              Wybierz pliki
+              <input type="file" accept=".csv,.json,text/csv,application/json" multiple disabled={!!busy} onChange={(event) => void importFiles(event.currentTarget)} />
             </label>
           </>
         )}
-      </div>
 
-      <div role="status">
-        {busy && <p class="busy">{busy}</p>}
-        {report?.text && <p>{report.text}</p>}
-        {report?.errors.map((error) => <p class="alert">{error}</p>)}
-        {!!report?.skipped.length && <SkippedList skipped={report.skipped} />}
+        <div class="stack" role="status">
+          {busy && <p>{busy}</p>}
+          {report && (
+            <div class="strip">
+              {report.text && <p><strong>{report.text}</strong></p>}
+              {report.errors.map((error) => <p>{error}</p>)}
+              {report.skipped.length > 0 && <SkippedList skipped={report.skipped} />}
+            </div>
+          )}
+        </div>
+        {cards.length > 0 && !busy && (
+          <p class="lead">W grze: <strong>{plural(cards.length, 'utwór', 'utwory', 'utworów')}</strong>. <a href={deckLink}>Ułóż talię</a></p>
+        )}
+
+        <p class="others">
+          Inne sposoby: {other('spotify', 'playlisty Spotify')} {other('links', 'wklej linki')} {other('file', 'wczytaj plik')}
+          {loggedIn && source === 'spotify' && <> <button class="link" disabled={!!busy} onClick={loadPlaylists}>odśwież listę</button> <button class="link" onClick={() => { logout(); setLoggedIn(false); setPlaylists(null) }}>wyloguj ze Spotify</button></>}
+        </p>
       </div>
-      {empty && !report && <p class="hint">Możesz łączyć wszystkie sposoby w jednej talii.</p>}
-    </section>
+      <Head />
+    </main>
   )
 }
 
@@ -225,7 +233,7 @@ function SkippedList({ skipped }: { skipped: Skipped[] }) {
   return (
     <details>
       <summary>Pominięto {plural(skipped.length, 'pozycję', 'pozycje', 'pozycji')} ({groups.map(([reason, items]) => `${reason}: ${items.length}`).join(', ')})</summary>
-      <ul>{groups.flatMap(([reason, items]) => items.map((item) => <li>{item.what} <span class="meta">{reason}</span></li>))}</ul>
+      <ul>{groups.flatMap(([reason, items]) => items.map((item) => <li>{item.what} <span class="hint">{reason}</span></li>))}</ul>
     </details>
   )
 }

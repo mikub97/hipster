@@ -24,15 +24,22 @@ export function countByYear(cards: Card[]): Map<number, number> {
   return counts
 }
 
-function pickOnce(pinned: Card[], pool: Card[], options: PickOptions, random: () => number): Card[] {
-  const used = new Map<string, number>()
-  const picked: Card[] = []
-  const limits = (card: Card): [string, number][] => [
+type Limits = (card: Card) => [string, number][]
+
+/** Limity, które obejmują kartę. Klucze liczą się wolno, a prób jest wiele, więc każdy liczę raz. */
+function limitsFor(cards: Card[], options: PickOptions): Limits {
+  const limits = new Map(cards.map((card): [Card, [string, number][]] => [card, [
     [`song:${songKey(card)}`, 1],
     [`decade:${card.year === null ? '' : decadeOf(card.year)}`, options.perDecade ?? Infinity],
     [`artist:${artistKey(card.artist)}`, options.perArtist ?? Infinity],
     [`person:${card.addedBy}`, card.addedBy ? (options.perPerson ?? Infinity) : Infinity],
-  ]
+  ]]))
+  return (card) => limits.get(card)!
+}
+
+function pickOnce(pinned: Card[], pool: Card[], count: number, limits: Limits, random: () => number): Card[] {
+  const used = new Map<string, number>()
+  const picked: Card[] = []
   const fits = (card: Card) => limits(card).every(([key, max]) => (used.get(key) ?? 0) < max)
   const take = (card: Card) => {
     picked.push(card)
@@ -44,7 +51,7 @@ function pickOnce(pinned: Card[], pool: Card[], options: PickOptions, random: ()
   const perYear = countByYear(pinned)
   const years = shuffle([...Map.groupBy(shuffle(pool, random), (card) => card.year!)], random)
     .map(([year, cards]) => ({ cards, count: perYear.get(year) ?? 0 }))
-  while (picked.length < options.count) {
+  while (picked.length < count) {
     let next: (typeof years)[number] | undefined
     for (const year of years) {
       // Karta, która przekracza limit, już się w tym losowaniu nie zmieści.
@@ -69,10 +76,11 @@ const unevenness = (cards: Card[]) => [...countByYear(cards).values()].reduce((s
 export function pickDeck(cards: Card[], options: PickOptions, random = Math.random): Card[] {
   const pinned = cards.filter((card) => card.pinned)
   const pool = cards.filter((card) => !card.pinned && card.year !== null)
-  let best = pickOnce(pinned, pool, options, random)
+  const limits = limitsFor(cards, options)
+  let best = pickOnce(pinned, pool, options.count, limits, random)
   // Limity mogą zablokować pojedyncze losowanie, więc wygrywa najlepsze z wielu.
   for (let attempt = 0; attempt < 60; attempt++) {
-    const picked = pickOnce(pinned, pool, options, random)
+    const picked = pickOnce(pinned, pool, options.count, limits, random)
     if (picked.length > best.length || (picked.length === best.length && unevenness(picked) < unevenness(best))) best = picked
   }
   return best
