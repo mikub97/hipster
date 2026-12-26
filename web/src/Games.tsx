@@ -1,11 +1,10 @@
 import { useState } from 'preact/hooks'
 import { Icon } from './Icon'
+import { MOUSTACHE } from './layout'
 import { gameName, type Game } from './storage'
 import { cardCount } from './text'
 
 export const gameLink = (id: string, step?: string) => `#/${id}${step ? `/${step}` : ''}`
-
-const MOUSTACHE = 'M0 24.1C18 -5.9 58 -7.9 88 18.1C108 36.1 130 32.1 134 4.1C156 32.1 142 82.1 96 86.1C56 89.1 22 76.1 0 52.1C-22 76.1 -56 89.1 -96 86.1C-142 82.1 -156 32.1 -134 4.1C-130 32.1 -108 36.1 -88 18.1C-58 -7.9 -18 -5.9 0 24.1Z'
 
 export function Games({ games, create }: { games: Game[]; create: (name: string) => void }) {
   const [naming, setNaming] = useState(false)
@@ -18,7 +17,7 @@ export function Games({ games, create }: { games: Game[]; create: (name: string)
 
   return (
     <main class="games">
-      <h1>Twoje gry</h1>
+      <div class="games-top"><h1>Twoje gry</h1><a class="button" href="#/jak-grac"><Icon name="play" /> Jak grać</a></div>
       <ul class="shelf">
         {games.map((game, index) => {
           const chosen = game.cards.filter((card) => card.selected).length

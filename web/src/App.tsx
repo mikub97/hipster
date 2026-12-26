@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { Card } from './deck'
 import { DeckView } from './DeckView'
 import { gameLink, Games } from './Games'
+import { HowTo } from './HowTo'
 import { Icon } from './Icon'
 import { Import } from './Import'
 import { Loading } from './Loading'
@@ -22,6 +23,7 @@ import type { YearCache } from './years'
 export type UpdateCards = (change: (cards: Card[]) => Card[], undoLabel?: string) => void
 
 const UNDO_LIMIT = 50
+const HOW_TO = 'jak-grac'
 const STEPS = { utwory: 'Dodaj utwory', talia: 'Karty', druk: 'Druk' }
 type Step = keyof typeof STEPS
 const SCENES = { utwory: 'sun', talia: 'paper', druk: 'ink' }
@@ -119,6 +121,9 @@ export function App() {
   useEffect(() => { if (loading) setMenu(false) }, [loading])
 
   const [place, placeStep] = usePlace()
+  const lastPlace = useRef('#/gry')
+  if (place === HOW_TO) return <HowTo back={lastPlace.current} />
+  lastPlace.current = location.hash || '#/gry'
   if (loading) return <Loading sync={sync} />
   if (!sync.connected && !hasOwnDeck()) return <Visitor sync={sync} />
 

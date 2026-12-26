@@ -1,5 +1,8 @@
 const PATHS = {
   more: <path d="M5 12h.01M12 12h.01M19 12h.01" />,
+  back: <path d="M19 12H5M11 6l-6 6 6 6" />,
+  play: <path d="M8 5l11 7-11 7z" />,
+  pause: <path d="M8 5v14M16 5v14" />,
   next: <path d="M5 12h14M13 6l6 6-6 6" />,
   plus: <path d="M12 5v14M5 12h14" />,
   minus: <path d="M5 12h14" />,

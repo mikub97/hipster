@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks'
 import { Dialog } from './Dialog'
 import { Head } from './Head'
+import { Icon } from './Icon'
 import { Logo } from './Logo'
 import { PhoneApp } from './PhoneApp'
 import { SyncPanel, type Sync } from './SyncPanel'
@@ -16,6 +17,7 @@ export function Visitor({ sync }: { sync: Sync }) {
           <h1>Posłuchaj. Zgadnij rok.</h1>
           <p class="lead">Hipster to karciana gra muzyczna. Skanujesz kod z karty, Spotify gra utwór, a wy ustalacie, z którego jest roku.</p>
           <p class="lead">Pierwsza gra jest w przygotowaniu.</p>
+          <a class="button big" href="#/jak-grac"><Icon name="play" /> Zobacz, jak grać</a>
           <button class="link" onClick={() => setEntering(true)}>Wejście dla twórcy gry</button>
         </div>
         <Head />

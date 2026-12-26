@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'preact/hooks'
 import scene from '../../branding/animacja/scena.svg?raw'
 import { Motion, painter } from './motion'
 
-const calm = matchMedia('(prefers-reduced-motion: reduce)')
+export const calm = matchMedia('(prefers-reduced-motion: reduce)')
 const seconds = (from: number, to: number) => 1000 * (from + (to - from) * Math.random())
 
 /** Duża głowa hipstera. Co jakiś czas pije herbatę albo puszcza płytę, a między tym strona niczego nie przerysowuje. */

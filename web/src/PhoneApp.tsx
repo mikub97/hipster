@@ -13,10 +13,10 @@ export function PhoneApp({ primary = false }: { primary?: boolean }) {
       <button class={`phone-app ${primary ? 'primary' : ''}`} aria-label="Pobierz na telefon" title="Pobierz na telefon" onClick={() => setOpen(true)}><Icon name="phone" /> <span>Pobierz na telefon</span></button>
       {open && (
         <Dialog title="Hipster na telefon" onClose={() => setOpen(false)}>
-          <p>Potrzebujesz Androida 9 lub nowszego, aplikacji Spotify i konta Premium. Podaj też twórcy gry adres mailowy swojego konta Spotify, bo bez dodania do listy Spotify nie wpuści apki.</p>
+          <p>Potrzebujesz Androida 9 lub nowszego, aplikacji Spotify i konta Premium. Wyślij też twórcy gry adres e-mail swojego konta Spotify. Dopóki Cię nie doda, apka nie połączy się ze Spotify.</p>
           <div class="actions">
             <a class="button primary big" href={APK}>Pobierz apkę</a>
-            <span class="hint">Plik APK, ok. 44 MB. Na komputerze otwórz najpierw tę stronę na telefonie: {location.host + location.pathname.replace(/\/$/, '')}</span>
+            <span class="hint">Plik APK, ok. 44 MB. Jeśli czytasz to na komputerze, wejdź na telefonie na {location.host + location.pathname.replace(/\/$/, '')}</span>
           </div>
           <div>
             <h3>Jak pozwolić na instalację</h3>

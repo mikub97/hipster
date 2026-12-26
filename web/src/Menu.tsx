@@ -33,6 +33,7 @@ export function Menu({ game, rename, remove, clear, sync, onClose }: Props) {
         </>
       )}
       <SyncPanel sync={sync} />
+      {game && <a href="#/jak-grac" onClick={onClose}>Jak grać</a>}
       {game && (
         <div class="actions">
           {game.id === MAIN_GAME
