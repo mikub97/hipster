@@ -1,3 +1,5 @@
+import { withCleanTitle } from './normalize'
+
 export type YearSource = 'spotify' | 'musicbrainz' | 'manual'
 
 /** Karta w formacie pliku deck.json, wersja 1. */
@@ -68,7 +70,7 @@ export function addTracks(cards: Card[], tracks: Track[], person: string) {
       continue
     }
     added++
-    byId.set(track.id, {
+    byId.set(track.id, withCleanTitle<Card>({
       id: track.id,
       artist: track.artist,
       title: track.title,
@@ -80,7 +82,7 @@ export function addTracks(cards: Card[], tracks: Track[], person: string) {
       isrc: track.isrc || undefined,
       selected: true,
       pinned: false,
-    })
+    }))
   }
   return { cards: [...byId.values()], added, repeated }
 }
@@ -93,7 +95,7 @@ export function mergeDeck(cards: Card[], deck: DeckCard[]) {
   for (const card of deck) {
     const existing = byId.get(card.id)
     existing ? updated++ : added++
-    byId.set(card.id, { pinned: false, ...existing, ...card, originalTitle: undefined, selected: true })
+    byId.set(card.id, withCleanTitle<Card>({ pinned: false, ...existing, ...card, originalTitle: undefined, selected: true }))
   }
   return { cards: [...byId.values()], added, updated }
 }

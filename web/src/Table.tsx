@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'preact/hooks'
 import type { UpdateCards } from './App'
 import { isYear, maxYear, MIN_YEAR, trackUrl, type Card } from './deck'
-import { bestOf, cleanTitle, duplicateGroups, fold } from './normalize'
+import { bestOf, cleanTitle, duplicateGroups, fold, withCleanTitle } from './normalize'
 import { cardCount, plural } from './text'
 import { YearsSwitch } from './YearsSwitch'
 import { acceptYear, confirmYear, setYear, yearStatus, type YearCache } from './years'
@@ -80,10 +80,7 @@ export function Table({ cards, years, update, showYears, setShowYears }: Props) 
     </button>
   )
 
-  const cleanTitles = () => update((list) => list.map((card) => {
-    const title = cleanTitle(card.title)
-    return title === card.title ? card : { ...card, title, originalTitle: card.originalTitle ?? card.title }
-  }), 'czyszczenie tytułów')
+  const cleanTitles = () => update((list) => list.map(withCleanTitle), 'czyszczenie tytułów')
   const restoreTitles = () => update((list) => list.map((card) =>
     card.originalTitle === undefined ? card : { ...card, title: card.originalTitle, originalTitle: undefined }), 'przywrócenie tytułów')
   const keepBest = () => {

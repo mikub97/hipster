@@ -1,32 +1,54 @@
 import type { Card } from './deck'
 
-/** Dopiski o wydaniu, które nic nie mówią o samej piosence. Koncerty i remiksy do nich nie należą. */
-function isReleaseNote(note: string): boolean {
-  const n = note.trim()
-  return (
-    /\bre-?master/i.test(n) ||
-    /^(\d{4}\s+)?(original\s+)?(single|album|lp|radio|mono|stereo|original)(\s*\/\s*(single|album|lp|mono|stereo))?\s+(version|edit|mix|cut)(\s+\d{4})?$/i.test(n) ||
-    /^(\d{4}\s+)?(mono|stereo)(\s+\d{4})?$/i.test(n) ||
-    /^\d{4}\s+(version|mix)$/i.test(n) ||
-    /^(edit|short version|bonus track|wersja (singlowa|albumowa|radiowa|oryginalna))$/i.test(n) ||
-    /\b(deluxe|anniversary|expanded)\b.*\b(edition|version)\b/i.test(n) ||
-    /^from\b.*(soundtrack|motion picture|["“”„])/i.test(n)
-  )
-}
+const YEAR = '(?:19|20)\\d\\d'
+const KIND = '(?:original|single|album|lp|ep|radio|mono|stereo|studio|soundtrack|video|full[- ]length|extended|short|long|main|explicit|clean|us|uk|(?:7|12)(?:"|”|″|[- ]inch))'
 
+/** Dopiski o wydaniu, które nic nie mówią o samej piosence. Koncerty i remiksy do nich nie należą. */
+const RELEASE_NOTES = [
+  /(?<!\p{L})re-?mast[eé]r/iu,
+  // „Single Version”, „2004 Stereo Mix”, „Mono / Single Edit”
+  new RegExp(`^(?:${YEAR}\\s+)?${KIND}(?:(?:\\s*/\\s*|\\s+)${KIND})*\\s+(?:version|edit|mix|cut|recording|master)(?:\\s+${YEAR})?$`, 'i'),
+  new RegExp(`^(?:${YEAR}\\s+)?(?:mono|stereo|explicit|single|original|edit|edited|album)(?:\\s+${YEAR})?$`, 'i'),
+  // Sam rok to rok wznowienia. Na karcie myliłby się z rokiem piosenki.
+  new RegExp(`^${YEAR}(?:\\s+(?:version|mix|edit|master|edition|re-?issue))?$`, 'i'),
+  /^wersja (?:singlowa|albumowa|radiowa|oryginalna|studyjna|skrócona|rozszerzona|krótka|długa)$/i,
+  /^vers(?:ão|ión) (?:original|single|[áa]lbum|r[áa]dio)$/i,
+  /\bbonus track\b/i,
+  /\b(?:deluxe|anniversary|expanded)\b.*\b(?:edition|version)\b/i,
+  /^from\b.*(?:soundtrack|motion picture|["“”„])/i,
+]
+const isReleaseNote = (note: string) => RELEASE_NOTES.some((pattern) => pattern.test(note.trim()))
+
+/** Ostatni dopisek: w nawiasie albo po myślniku. */
 const SUFFIX = /\s*(?:[([]([^()[\]]*)[)\]]|\s[-–—]\s+((?:(?!\s[-–—]\s).)*))\s*$/
+/** „Tytuł 2011 Remaster”, czyli dopisek bez myślnika i nawiasu. */
+const BARE_REMASTER = new RegExp(`\\s+(?:${YEAR}\\s+)?(?:digital(?:ly)?\\s+)?re-?master(?:ed)?(?:\\s+version)?(?:\\s+${YEAR})?$`, 'i')
 
 function stripSuffixes(title: string, matches: (note: string) => boolean): string {
   let rest = title.trim()
+  let kept = ''
   for (;;) {
     const found = SUFFIX.exec(rest)
-    if (!found || found.index === 0 || !matches(found[1] ?? found[2] ?? '')) return rest
-    rest = rest.slice(0, found.index).trim()
+    if (!found || found.index === 0) break
+    const note = found[1] ?? found[2] ?? ''
+    // W „Live / 2011 Remaster” znika tylko druga część.
+    const parts = note.split(/\s*;\s*|\s+\/\s+/)
+    const good = parts.filter((part) => !matches(part))
+    if (good.length === parts.length) kept = found[0] + kept
+    else if (good.length) kept = found[0].replace(note, () => good.join(' / ')) + kept
+    rest = rest.slice(0, found.index)
   }
+  return rest.replace(BARE_REMASTER, '') + kept
 }
 
 /** Usuwa z tytułu dopiski typu „Remastered 2011” albo „Single Version”. */
 export const cleanTitle = (title: string) => stripSuffixes(title, isReleaseNote)
+
+/** Karta z wyczyszczonym tytułem. Zapamiętuje oryginalny, żeby dało się go przywrócić. */
+export function withCleanTitle<T extends { title: string; originalTitle?: string }>(card: T): T {
+  const title = cleanTitle(card.title)
+  return title === card.title ? card : { ...card, title, originalTitle: card.originalTitle ?? card.title }
+}
 
 export const fold = (text: string) =>
   text

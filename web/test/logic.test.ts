@@ -24,6 +24,20 @@ describe('tytuły', () => {
     ['Come Together - Remastered 2009 - Mono', 'Come Together'],
     ['Águas de Março (2004 Remaster)', 'Águas de Março'],
     ['My Heart Will Go On - From "Titanic" Soundtrack', 'My Heart Will Go On'],
+    ['Kiler - 2014', 'Kiler'],
+    ['Hey Jude (Remastered) [2015]', 'Hey Jude'],
+    ['Piosenka - Remastered', 'Piosenka'],
+    ['Piosenka 2011 Remastered', 'Piosenka'],
+    ['Song 2 - 2012 Digital Remaster', 'Song 2'],
+    ['Construção - Remasterizado em 2004', 'Construção'],
+    ['Tainted Love - 7" Single Version', 'Tainted Love'],
+    ['Baker Street - Mono / Single Edit', 'Baker Street'],
+    ['Piosenka - Extended Version', 'Piosenka'],
+    ['Piosenka (Wersja radiowa)', 'Piosenka'],
+    ['Piosenka (Original Version)', 'Piosenka'],
+    ['Under Pressure (Remastered 2011) (feat. David Bowie)', 'Under Pressure (feat. David Bowie)'],
+    ['Whole Lotta Love - Live / 2012 Remaster', 'Whole Lotta Love - Live'],
+    ['Comfortably Numb - Live at Earls Court; Remastered', 'Comfortably Numb - Live at Earls Court'],
     // Te dopiski są częścią tytułu albo oznaczają inne wykonanie.
     ['Whole Lotta Love - Live', 'Whole Lotta Love - Live'],
     ['(I Can\'t Get No) Satisfaction', '(I Can\'t Get No) Satisfaction'],
@@ -32,6 +46,13 @@ describe('tytuły', () => {
     ['1979 - Remastered 2012', '1979'],
     ['Rock Me Amadeus (The Official Remix)', 'Rock Me Amadeus (The Official Remix)'],
     ['Mono', 'Mono'],
+    ['Disco 2000', 'Disco 2000'],
+    ['1999', '1999'],
+    ['December, 1963 (Oh, What a Night!)', 'December, 1963 (Oh, What a Night!)'],
+    ['Love Story (Taylor’s Version)', 'Love Story (Taylor’s Version)'],
+    ['Layla - Acoustic Version', 'Layla - Acoustic Version'],
+    ['Video Killed the Radio Star', 'Video Killed the Radio Star'],
+    ['Angel (Footsteps)', 'Angel (Footsteps)'],
     ['I Heard It Through The Grapevine - Edit', 'I Heard It Through The Grapevine'],
   ])('%s → %s', (before, after) => expect(cleanTitle(before)).toBe(after))
 })
@@ -107,6 +128,13 @@ describe('import', () => {
     const result = addTracks([edited], [track(1), track(2)], '')
     expect(result).toMatchObject({ added: 1, repeated: 1 })
     expect(result.cards[0].title).toBe('Poprawiony')
+  })
+  it('czyści tytuły od razu i pamięta oryginalne', () => {
+    const [added] = addTracks([], [{ id: id(1), artist: 'A', title: 'Utwór - 2011 Remaster', year: 2011 }], '').cards
+    expect(added).toMatchObject({ title: 'Utwór', originalTitle: 'Utwór - 2011 Remaster' })
+    const [loaded] = mergeDeck([added], [{ ...card(1), title: 'Inny - Single Version' }]).cards
+    expect(loaded).toMatchObject({ title: 'Inny', originalTitle: 'Inny - Single Version' })
+    expect(mergeDeck([added], [card(1)]).cards[0]).toMatchObject({ title: 'Utwór 1', originalTitle: undefined })
   })
   it('podpowiada osobę tylko wtedy, gdy playlistę tworzyło kilka kont', () => {
     expect(addTracks([], [track(1, 'a'), track(2, 'a')], '').cards.map((c) => c.addedBy)).toEqual(['', ''])
