@@ -12,6 +12,7 @@ import koreanMediumUrl from './fonts/NotoSansKR-Medium.ttf?url'
 import displayUrl from './fonts/Fraunces-digits.ttf?no-inline'
 import { CARD_SIZES, gridFor, layoutCards, layoutTestSheet, PAPERS, printOrder, type Measure, type Mode, type Page, type PrintSettings, type Shape } from './layout'
 import type { Fonts } from './pdf'
+import { reloadIfOutdated } from './outdated'
 import { loadPrint, savePrint } from './storage'
 import { cardCount, message } from './text'
 
@@ -32,15 +33,19 @@ const MODE_HINTS: Record<Mode, string> = {
   single: 'Przód i tył są obok siebie. Wytnij parę, zegnij na linii przerywanej i sklej.',
 }
 
+async function failed(): Promise<never> {
+  // Strona zaraz się odświeży, więc nie pokazuję błędu.
+  if (await reloadIfOutdated()) await new Promise(() => {})
+  throw new Error('Nie udało się przygotować druku. Sprawdź internet i odśwież stronę, Twoje gry zostaną.')
+}
+
 /** Biblioteka PDF i fonty są duże, więc pobierają się dopiero, gdy jest co drukować. */
 async function loadTools(titles: string, artists: string) {
   const font = async (url: string) => {
-    const response = await fetch(url)
-    if (!response.ok) throw new Error('Nie udało się pobrać fontu do druku. Odśwież stronę.')
-    return response.arrayBuffer()
+    const response = await fetch(url).catch(failed)
+    return response.ok ? response.arrayBuffer() : failed()
   }
-  // Po wdrożeniu nowej wersji stare pliki znikają, więc karta przeglądarki otwarta wcześniej już ich nie pobierze.
-  const library = import('./pdf').catch(() => { throw new Error('Nie udało się przygotować druku. Strona ma nowszą wersję albo nie ma internetu. Odśwież ją, Twoje gry zostaną.') })
+  const library = import('./pdf').catch(failed)
   const [pdf, medium, bold, display] = await Promise.all([library, font(mediumUrl), font(boldUrl), font(displayUrl)])
   const fonts: Fonts = { medium, bold, display }
   const { missing } = pdf.textTools(fonts)
