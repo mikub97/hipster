@@ -24,7 +24,8 @@ export default defineConfig({
   base: `${process.env.BASE_PATH ?? ''}/`,
   plugins: [preact(), securityPolicy],
   // Małe pliki też zostają plikami. Wklejone jako adresy data: blokowałaby polityka powyżej.
-  build: { assetsInlineLimit: 0 },
+  // Bez cssTarget budowanie zamienia light-dark() na zmienne liczone raz dla całej strony i ciemny ekran druku ma ciemne napisy.
+  build: { assetsInlineLimit: 0, cssTarget: ['chrome123', 'edge123', 'firefox120', 'safari17.5'] },
   server: {
     // Spotify nie przyjmuje adresu "localhost", tylko 127.0.0.1.
     host: '127.0.0.1',
