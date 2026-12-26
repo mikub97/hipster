@@ -1,0 +1,75 @@
+import { jsPDF } from 'jspdf'
+import type { FontName, Measure, Mode, Page } from './layout'
+
+export type Fonts = Record<FontName, ArrayBuffer>
+
+const PT = 72 / 25.4
+const FAMILY = 'Fira Sans'
+
+function base64(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer)
+  let text = ''
+  for (let start = 0; start < bytes.length; start += 0x8000) text += String.fromCharCode(...bytes.subarray(start, start + 0x8000))
+  return btoa(text)
+}
+
+function createDocument(fonts: Fonts, width = 210, height = 297): jsPDF {
+  const doc = new jsPDF({ unit: 'mm', format: [width, height], orientation: width > height ? 'landscape' : 'portrait', compress: true, putOnlyUsedFonts: true })
+  for (const [name, data] of Object.entries(fonts)) {
+    doc.addFileToVFS(`${name}.ttf`, base64(data))
+    doc.addFont(`${name}.ttf`, FAMILY, name)
+  }
+  return doc
+}
+
+/** Mierzy tekst dokładnie tak, jak zostanie zapisany w PDF, i szuka znaków, których nie ma w foncie. */
+export function textTools(fonts: Fonts): { measure: Measure; missing: (text: string) => string[] } {
+  const doc = createDocument(fonts)
+  return {
+    measure: (text, font) => doc.setFont(FAMILY, font).getStringUnitWidth(text),
+    missing: (text) => {
+      const { metadata } = doc.setFont(FAMILY, 'medium').getFont() as unknown as { metadata: { characterToGlyph: (code: number) => number } }
+      return [...new Set(text.replace(/\s/g, ''))].filter((char) => !metadata.characterToGlyph(char.codePointAt(0)!))
+    },
+  }
+}
+
+export function renderPdf(pages: Page[], fonts: Fonts, title: string, mode: Mode): ArrayBuffer {
+  const doc = createDocument(fonts, pages[0].width, pages[0].height)
+  doc.setProperties({ title })
+  // Programy, które to respektują, same ustawią skalę 100% i właściwą krawędź.
+  doc.viewerPreferences({ PrintScaling: 'None', Duplex: { long: 'DuplexFlipLongEdge', short: 'DuplexFlipShortEdge', single: 'Simplex' }[mode] as 'Simplex' })
+
+  pages.forEach((page, index) => {
+    if (index) doc.addPage([page.width, page.height], page.width > page.height ? 'landscape' : 'portrait')
+    const write = (command: string) => (doc.internal as unknown as { write: (command: string) => void }).write(command)
+    // PDF liczy oś Y od dołu, stąd minus przy przesunięciu w dół.
+    const [dx, dy] = [page.offsetX * PT, -page.offsetY * PT]
+    write('q')
+    if (page.rotated) write(`-1 0 0 -1 ${(page.width * PT).toFixed(4)} ${(page.height * PT).toFixed(4)} cm`)
+    write(`1 0 0 1 ${dx.toFixed(4)} ${dy.toFixed(4)} cm`)
+
+    for (const shape of page.shapes) {
+      if (shape.kind === 'rect') {
+        if (shape.fill) doc.setFillColor(shape.fill)
+        if (shape.stroke) doc.setDrawColor(shape.stroke).setLineWidth(shape.lineWidth ?? 0.2)
+        doc.roundedRect(shape.x, shape.y, shape.width, shape.height, shape.radius, shape.radius, shape.fill ? (shape.stroke ? 'FD' : 'F') : 'S')
+      } else if (shape.kind === 'line') {
+        doc.setDrawColor(shape.color).setLineWidth(shape.lineWidth)
+        if (shape.dashed) doc.setLineDashPattern([2, 1.5], 0)
+        doc.line(shape.x1, shape.y1, shape.x2, shape.y2)
+        doc.setLineDashPattern([], 0)
+      } else if (shape.kind === 'qr') {
+        // Sama czerń (skala szarości) i jedna ścieżka, żeby między polami nie było przerw.
+        doc.setFillColor('#000000')
+        for (const [col, row, length] of shape.bars) doc.rect(shape.x + col * shape.module, shape.y + row * shape.module, length * shape.module, shape.module, null)
+        doc.fill()
+      } else {
+        doc.setFont(FAMILY, shape.font).setFontSize(shape.size * PT).setTextColor(shape.color)
+        doc.text(shape.text, shape.x, shape.y, { align: shape.align })
+      }
+    }
+    write('Q')
+  })
+  return doc.output('arraybuffer')
+}

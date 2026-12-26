@@ -1,0 +1,185 @@
+import { useEffect, useMemo, useState } from 'preact/hooks'
+import type { Card } from './deck'
+import { download } from './download'
+import boldUrl from './fonts/FiraSans-ExtraBold.ttf?url'
+import mediumUrl from './fonts/FiraSans-Medium.ttf?url'
+import { CARD_SIZES, gridFor, layoutCards, layoutTestSheet, PAPERS, printOrder, type Mode, type Page, type PrintSettings } from './layout'
+import type { Fonts } from './pdf'
+import { loadPrint, savePrint } from './storage'
+import { cardCount, message, plural } from './text'
+import { YearsSwitch } from './YearsSwitch'
+
+interface Props {
+  name: string
+  cards: Card[]
+  showYears: boolean
+  setShowYears: (show: boolean) => void
+}
+
+const MODES: Record<Mode, string> = {
+  long: 'Dwustronnie, długa krawędź',
+  short: 'Dwustronnie, krótka krawędź',
+  single: 'Jednostronnie, do zgięcia',
+}
+const MODE_HINTS: Record<Mode, string> = {
+  long: 'Najczęstsze ustawienie. W drukarce wybierz druk dwustronny i obracanie wzdłuż długiej krawędzi.',
+  short: 'W drukarce wybierz obracanie wzdłuż krótkiej krawędzi. Tył jest na podglądzie do góry nogami i tak ma być.',
+  single: 'Przód i tył są obok siebie. Wytnij parę, zegnij na linii przerywanej i sklej.',
+}
+
+/** Biblioteka PDF i fonty są duże, więc pobierają się dopiero, gdy jest co drukować. */
+async function loadTools() {
+  const font = async (url: string) => {
+    const response = await fetch(url)
+    if (!response.ok) throw new Error('Nie udało się pobrać fontu do druku. Odśwież stronę.')
+    return response.arrayBuffer()
+  }
+  const [pdf, medium, bold] = await Promise.all([import('./pdf'), font(mediumUrl), font(boldUrl)])
+  const fonts: Fonts = { medium, bold }
+  for (const [name, data] of Object.entries(fonts)) document.fonts.add(await new FontFace(`karta-${name}`, data).load())
+  return { ...pdf.textTools(fonts), render: (pages: Page[], title: string, mode: Mode) => pdf.renderPdf(pages, fonts, title, mode) }
+}
+
+export function Print({ name, cards, showYears, setShowYears }: Props) {
+  const [settings, setSettings] = useState(loadPrint)
+  const [tools, setTools] = useState<Awaited<ReturnType<typeof loadTools>> | null>(null)
+  const [error, setError] = useState('')
+  const [sheet, setSheet] = useState(0)
+
+  useEffect(() => {
+    loadTools().then(setTools, (reason) => setError(message(reason)))
+  }, [])
+
+  function change(next: Partial<PrintSettings>) {
+    const all = { ...settings, ...next }
+    setSettings(all)
+    savePrint(all)
+  }
+
+  const ordered = useMemo(() => printOrder(cards), [cards])
+  const { perPage } = gridFor(settings)
+  const sheets = Math.ceil(ordered.length / perPage)
+  const current = Math.min(sheet, Math.max(0, sheets - 1))
+  const preview = useMemo(() => {
+    if (!tools) return []
+    // Bez roku podgląd nie ma też koloru dekady.
+    const shown = showYears ? ordered : ordered.map((card) => ({ ...card, year: null }))
+    const pages = settings.mode === 'single' ? 1 : 2
+    return layoutCards(shown, settings, tools.measure).slice(current * pages, (current + 1) * pages)
+  }, [tools, ordered, settings, showYears, current])
+
+  const withoutYear = cards.filter((card) => card.year === null)
+  const unchecked = cards.filter((card) => card.year !== null && !card.yearChecked).length
+  const unprintable = useMemo(() => {
+    if (!tools) return []
+    return cards.map((card) => ({ card, chars: tools.missing(`${card.artist}${card.title}${settings.showPerson ? card.addedBy : ''}`) })).filter(({ chars }) => chars.length)
+  }, [tools, cards, settings.showPerson])
+
+  function printCards() {
+    if (!tools) return
+    if (unchecked && !confirm(`Niesprawdzony rok: ${cardCount(unchecked)}. Na kartach mogą być błędne odpowiedzi. Mimo to pobrać PDF?`)) return
+    download(tools.render(layoutCards(ordered, settings, tools.measure), name || 'Hipster', settings.mode), 'application/pdf', name || 'karty', 'pdf')
+  }
+
+  const offset = (key: 'offsetX' | 'offsetY', label: string) => (
+    <label class="field">
+      {label}
+      <input
+        type="number" step="0.5" min="-10" max="10" value={settings[key]}
+        onChange={(event) => change({ [key]: Math.max(-10, Math.min(10, event.currentTarget.valueAsNumber || 0)) })}
+      />
+    </label>
+  )
+
+  return (
+    <section class="wide" id="druk">
+      <h2>Drukuj karty</h2>
+      <div class="fields">
+        <label class="field">
+          Papier
+          <select value={settings.paper} onChange={(event) => change({ paper: event.currentTarget.value as PrintSettings['paper'] })}>
+            {Object.entries(PAPERS).map(([key, paper]) => <option value={key}>{paper.name}</option>)}
+          </select>
+        </label>
+        <label class="field">
+          Rozmiar karty
+          <select value={settings.card} onChange={(event) => change({ card: Number(event.currentTarget.value) })}>
+            {CARD_SIZES.map((card) => <option value={card}>{card} × {card} mm ({gridFor({ ...settings, card }).perPage} na stronie)</option>)}
+          </select>
+        </label>
+        <label class="field">
+          Sposób druku
+          <select value={settings.mode} onChange={(event) => change({ mode: event.currentTarget.value as Mode })}>
+            {Object.entries(MODES).map(([key, label]) => <option value={key}>{label}</option>)}
+          </select>
+        </label>
+        {settings.mode !== 'single' && <>{offset('offsetX', 'Przesuń tył w prawo (mm)')}{offset('offsetY', 'Przesuń tył w dół (mm)')}</>}
+      </div>
+      <p class="hint">{MODE_HINTS[settings.mode]}</p>
+      <div class="actions">
+        <label class="check"><input type="checkbox" checked={settings.saveInk} onChange={() => change({ saveInk: !settings.saveInk })} /> Oszczędzaj tusz</label>
+        <label class="check"><input type="checkbox" checked={settings.showPerson} onChange={() => change({ showPerson: !settings.showPerson })} /> Imię osoby z tyłu</label>
+        <YearsSwitch show={showYears} setShow={setShowYears} />
+      </div>
+
+      {withoutYear.length > 0 && <p class="alert">Brak roku: {cardCount(withoutYear.length)}. Uzupełnij rok albo odznacz te karty: {withoutYear.slice(0, 5).map((card) => card.title).join(', ')}{withoutYear.length > 5 && '…'}</p>}
+      {unchecked > 0 && <p class="warning">Niesprawdzony rok: {cardCount(unchecked)}. Na kartach mogą być błędne odpowiedzi, więc najpierw kliknij „Sprawdź lata”.</p>}
+      {unprintable.length > 0 && (
+        <p class="alert">Font nie ma znaków: {[...new Set(unprintable.flatMap(({ chars }) => chars))].join(' ')}. Zapisz inaczej: {unprintable.slice(0, 5).map(({ card }) => card.title).join(', ')}{unprintable.length > 5 && '…'}</p>
+      )}
+      {error && <p class="alert" role="alert">{error}</p>}
+
+      <div class="actions">
+        <button class="primary" disabled={!tools || !cards.length || withoutYear.length > 0} onClick={printCards}>Pobierz karty (PDF)</button>
+        {settings.mode !== 'single' && (
+          <button disabled={!tools} onClick={() => tools && download(tools.render(layoutTestSheet(settings), 'Strona testowa', settings.mode), 'application/pdf', 'strona-testowa', 'pdf')}>
+            Pobierz stronę testową
+          </button>
+        )}
+        <span>{cardCount(cards.length)}, {plural(sheets, 'kartka', 'kartki', 'kartek')} {PAPERS[settings.paper].name}</span>
+      </div>
+      <p><strong>Drukuj w skali 100%, bez dopasowania do strony.</strong> Weź papier co najmniej 200 g/m², bo przez cienki prześwituje rok.</p>
+
+      {sheets > 0 && (
+        <div class="preview">
+          <div class="actions">
+            <button disabled={current === 0} onClick={() => setSheet(current - 1)}>Poprzednia</button>
+            <span>Kartka {current + 1} z {sheets}</span>
+            <button disabled={current >= sheets - 1} onClick={() => setSheet(current + 1)}>Następna</button>
+          </div>
+          <div class="pages">
+            {preview.map((page) => (
+              <figure>
+                <PageView page={page} />
+                <figcaption class="hint">{{ front: 'Przód', back: 'Tył', both: 'Przód i tył obok siebie' }[page.side]}</figcaption>
+              </figure>
+            ))}
+          </div>
+          {!showYears && <p class="hint">Lata i kolory dekad są ukryte tylko na podglądzie. W pliku PDF będą widoczne.</p>}
+        </div>
+      )}
+    </section>
+  )
+}
+
+const ANCHORS = { left: 'start', center: 'middle', right: 'end' } as const
+
+function PageView({ page }: { page: Page }) {
+  const { width, height } = page
+  const turn = page.rotated ? `rotate(180 ${width / 2} ${height / 2}) ` : ''
+  return (
+    <svg class="page" viewBox={`0 0 ${width} ${height}`} style={{ aspectRatio: `${width} / ${height}` }} role="img" aria-label="Podgląd strony">
+      <g transform={`${turn}translate(${page.offsetX} ${page.offsetY})`}>
+        {page.shapes.map((shape) => {
+          if (shape.kind === 'rect')
+            return <rect x={shape.x} y={shape.y} width={shape.width} height={shape.height} rx={shape.radius} fill={shape.fill ?? 'none'} stroke={shape.stroke} stroke-width={shape.lineWidth} />
+          if (shape.kind === 'line')
+            return <line x1={shape.x1} y1={shape.y1} x2={shape.x2} y2={shape.y2} stroke={shape.color} stroke-width={shape.lineWidth} stroke-dasharray={shape.dashed ? '2 1.5' : undefined} />
+          if (shape.kind === 'qr')
+            return <path d={shape.bars.map(([col, row, length]) => `M${shape.x + col * shape.module} ${shape.y + row * shape.module}h${length * shape.module}v${shape.module}h${-length * shape.module}z`).join('')} />
+          return <text x={shape.x} y={shape.y} font-size={shape.size} font-family={`karta-${shape.font}`} fill={shape.color} text-anchor={ANCHORS[shape.align]}>{shape.text}</text>
+        })}
+      </g>
+    </svg>
+  )
+}

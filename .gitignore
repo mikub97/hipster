@@ -1,0 +1,24 @@
+# Dane dostępowe: keystore i hasła nigdy nie trafiają do repozytorium
+*.jks
+*.keystore
+keystore.properties
+.env
+.env.*
+
+# Android
+.gradle/
+.kotlin/
+build/
+local.properties
+*.apk
+*.aab
+
+# Web
+node_modules/
+dist/
+
+# System i edytory
+.DS_Store
+.idea/
+.vscode/
+*.iml
