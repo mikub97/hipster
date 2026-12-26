@@ -10,7 +10,7 @@ export function PhoneApp({ primary = false }: { primary?: boolean }) {
   const [open, setOpen] = useState(false)
   return (
     <>
-      <button class={`phone-app ${primary ? 'primary' : ''}`} onClick={() => setOpen(true)}><Icon name="phone" /> Pobierz na telefon</button>
+      <button class={`phone-app ${primary ? 'primary' : ''}`} aria-label="Pobierz na telefon" title="Pobierz na telefon" onClick={() => setOpen(true)}><Icon name="phone" /> <span>Pobierz na telefon</span></button>
       {open && (
         <Dialog title="Hipster na telefon" onClose={() => setOpen(false)}>
           <p>Potrzebujesz Androida 9 lub nowszego, aplikacji Spotify i konta Premium. Podaj też twórcy gry adres mailowy swojego konta Spotify, bo bez dodania do listy Spotify nie wpuści apki.</p>

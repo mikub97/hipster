@@ -257,8 +257,10 @@ dialog h3 + p { margin-top: 8px; }
   .undo span { display: none; }
 }
 @media (max-width: 960px) {
-  /* Przy wąskim pasku twórca ma przycisk apki tylko tam, gdzie się mieści. Gracze widzą go zawsze. */
-  .paper .phone-app, .ink .phone-app, .which ~ .side .phone-app { display: none; }
+  /* W wąskim pasku twórcy cały napis się nie mieści, więc zostaje ikona. Gracze widzą napis zawsze. */
+  :is(.paper, .ink, .which ~ .side) .phone-app { width: 48px; min-height: 48px; padding: 0; border-color: transparent; }
+  :is(.paper, .ink, .which ~ .side) .phone-app .icon { display: block; }
+  :is(.paper, .ink, .which ~ .side) .phone-app span { display: none; }
   .print, .split { grid-template-columns: minmax(0, 1fr); align-content: start; }
   .head { position: static; width: min(100%, 460px); margin: 0 auto; }
   .sample { position: relative; top: 0; width: min(100%, 420px); margin: 0 auto; }
@@ -293,4 +295,8 @@ dialog h3 + p { margin-top: 8px; }
   .scene > .deck { padding-bottom: 112px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
-@media (max-width: 350px) { .top:has(.round) .phone-app { display: none; } }
+@media (max-width: 350px) {
+  .top:has(.round) .phone-app { width: 48px; min-height: 48px; padding: 0; border-color: transparent; }
+  .top:has(.round) .phone-app .icon { display: block; }
+  .top:has(.round) .phone-app span { display: none; }
+}
