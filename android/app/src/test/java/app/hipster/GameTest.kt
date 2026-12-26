@@ -362,6 +362,48 @@ class GameTest {
         assertEquals(GameState.Scanning, state)
     }
 
+    @Test fun `w podrozy jeden utwor od razu zmienia drugi, takze po koncu i po pauzie`() {
+        for (before in listOf<() -> Unit>({ }, { timer.advance(DURATION) }, { game.toggle() })) {
+            game.play(A)
+            timer.advance(300)
+            assertEquals(GameState.Playing, state)
+            before()
+            game.play(B)
+            assertEquals(GameState.Starting(), state)
+            timer.advance(300)
+            assertEquals(GameState.Playing, state)
+            assertEquals(B, spotify.uri)
+            timer.advance(DURATION)
+            assertEquals(GameState.Stopped(StopReason.END), state)
+            assertEquals(B, spotify.uri)
+        }
+    }
+
+    @Test fun `spozniony start poprzedniego utworu nie udaje nastepnego`() {
+        game.play(OTHER)
+        timer.advance(300)
+        game.play(A)
+        game.play(B)
+        spotify.userPlays(A)
+        assertEquals(GameState.Starting(), state)
+        timer.advance(300)
+        assertEquals(GameState.Playing, state)
+        assertEquals(B, spotify.uri)
+    }
+
+    @Test fun `utwor wylosowany w trakcie pytania o zgode rusza po odpowiedzi`() {
+        spotify.connectResult = { game.onConsentNeeded() }
+        game.play(A)
+        assertEquals(1, consentAsked)
+        game.play(B)
+        assertEquals(1, consentAsked)
+        spotify.connectResult = { spotify.accept() }
+        game.consentAnswered(true, "")
+        timer.advance(300)
+        assertEquals(GameState.Playing, state)
+        assertEquals(B, spotify.uri)
+    }
+
     @Test fun `pauza z zewnatrz, np przez sluchawki, jest widoczna na ekranie`() {
         start()
         timer.advance(5_000)

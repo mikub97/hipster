@@ -12,6 +12,8 @@ build/
 local.properties
 *.apk
 *.aab
+# Plansza zbudowana z web/ poleceniem npm run table
+android/app/src/main/assets/table/
 
 # Web
 node_modules/

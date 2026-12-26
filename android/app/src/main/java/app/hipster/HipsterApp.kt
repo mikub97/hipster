@@ -60,8 +60,14 @@ fun HipsterApp(model: GameViewModel) {
     val context = LocalContext.current
     var started by rememberSaveable { mutableStateOf(false) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    var travelling by rememberSaveable { mutableStateOf(false) }
     val state = model.state
+    val fix = { fix: Fix ->
+        model.game.fixStarted()
+        context.open(fix)
+    }
     when {
+        travelling -> TravelScreen(model, onFix = fix, onBack = { travelling = false })
         state != GameState.Scanning -> {
             // Gest „wstecz” wraca do skanera, a nie wychodzi z apki w środku utworu.
             BackHandler(onBack = model.game::nextCard)
@@ -71,13 +77,10 @@ fun HipsterApp(model: GameViewModel) {
                 onRestart = model.game::restart,
                 onNext = model.game::nextCard,
                 onRetry = model.game::retry,
-                onFix = { fix ->
-                    model.game.fixStarted()
-                    context.open(fix)
-                },
+                onFix = fix,
             )
         }
-        !started -> StartScreen(onStart = { started = true })
+        !started -> StartScreen(onStart = { started = true }, onTravel = { travelling = true })
         settingsOpen -> SettingsScreen(
             settings = model.settings,
             onChange = model::change,
@@ -93,9 +96,10 @@ fun HipsterApp(model: GameViewModel) {
 
 /** Aparat włącza się dopiero po naciśnięciu przycisku. */
 @Composable
-private fun StartScreen(onStart: () -> Unit) = Screen(wordmark = false) {
+private fun StartScreen(onStart: () -> Unit, onTravel: () -> Unit) = Screen(wordmark = false) {
     LiveLogo(Modifier.weight(1f).fillMaxWidth().padding(24.dp))
     BigButton("Graj", onStart)
+    SecondButton("Gra w podróży, bez kart", onTravel)
 }
 
 /** Wspólny układ ekranów: tło, napis u góry i treść pod nim. */

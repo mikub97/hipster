@@ -1,14 +1,12 @@
 import type { ComponentChildren } from 'preact'
-import { useEffect, useRef, useState } from 'preact/hooks'
-import scene from '../../branding/animacja/scena.svg?raw'
+import { useState } from 'preact/hooks'
 import { CardFace, CardFront } from './CardFace'
 import type { Card } from './deck'
-import { calm } from './Head'
 import { Icon } from './Icon'
 import { MOUSTACHE } from './layout'
 import { Logo } from './Logo'
-import { Motion, painter } from './motion'
 import { PhoneApp } from './PhoneApp'
+import { Record } from './Record'
 
 // Animowana instrukcja. Ruch scen jest w style.css, a stan końcowy każdej sceny to zwykły wygląd bez animacji.
 // Dzięki temu przy wyłączonych animacjach w systemie widać po prostu nieruchomy obrazek.
@@ -46,33 +44,6 @@ function Timeline({ opening = false, children }: { opening?: boolean; children: 
 const Flip = ({ card, class: name }: { card: Card; class: string }) => (
   <At x={62} y={62} w={21} class={name}><div class="flip"><CardFront card={card} /><CardFace card={card} showYear /></div></At>
 )
-
-/** Hipster z grającą płytą, ten sam co w apce. */
-function Record({ paused }: { paused: boolean }) {
-  const box = useRef<HTMLDivElement>(null)
-  const still = useRef(paused)
-  still.current = paused
-  useEffect(() => {
-    const motion = new Motion()
-    const paint = painter(box.current!)
-    motion.start('play', () => 1)
-    if (calm.matches) {
-      for (let frame = 0; frame < 180; frame++) motion.step(1 / 60)
-      return paint(motion)
-    }
-    let last = performance.now()
-    let frame = requestAnimationFrame(function draw(now) {
-      if (!still.current) {
-        motion.step(Math.min(0.05, Math.max(0, (now - last) / 1000)))
-        paint(motion)
-      }
-      last = now
-      frame = requestAnimationFrame(draw)
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [])
-  return <div ref={box} class="record" dangerouslySetInnerHTML={{ __html: scene }} />
-}
 
 const Note = ({ x, y, w }: { x: number; y: number; w: number }) => (
   <At x={x} y={y} w={w} class="note"><svg viewBox="0 0 24 24"><path d="M9 18.500V5l11-2.500V16M9 18.500a3 2.500 0 1 1-6 0 3 2.500 0 0 1 6 0zM20 16a3 2.500 0 1 1-6 0 3 2.500 0 0 1 6 0z" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linejoin="round" /></svg></At>

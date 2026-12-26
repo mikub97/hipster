@@ -20,6 +20,22 @@ Potrzebujecie wydrukowanych kart i jednego telefonu z apką Hipster i kontem Spo
 
 Ten sam rok co na sąsiedniej karcie też jest dobry. Na krótszą grę umówcie się na 5 kart. Czas na odpowiedź ustalcie sami.
 
+## Gra w podróży, bez kart
+
+W aucie, pociągu czy knajpie każdy układa oś czasu na swoim telefonie. Jeden telefon jest DJ-em: puszcza muzykę i pilnuje kolejki. Apkę i Spotify Premium musi mieć tylko DJ, pozostali grają w przeglądarce.
+
+1. Połączcie telefony z tą samą siecią Wi-Fi albo z hotspotem DJ-a.
+2. DJ otwiera Hipstera, naciska „Gra w podróży, bez kart” i wybiera jedną z gotowych gier.
+3. Pozostali skanują aparatem kod z ekranu DJ-a i wpisują imię. Potem DJ naciska „Zaczynamy”.
+4. W swojej kolejce naciśnij „Weź kartę”, posłuchaj, dotknij miejsca na osi i naciśnij „Tu kładę”. Odpowiedź pojawia się na wszystkich telefonach naraz.
+
+Zasady są te same co z kartami. Tytułu ani roku nie zna wcześniej nikt, także DJ.
+
+- **Hipster musi być na ekranie DJ-a.** Gdy DJ przejdzie do innej apki albo zablokuje telefon, gra czeka na jego powrót.
+- **W hotspocie** goście korzystają z internetu DJ-a.
+- **Telefony się nie widzą?** Niektóre publiczne sieci Wi-Fi to blokują. Użyjcie hotspotu.
+- **iPhone:** powinien działać jak każdy inny telefon z przeglądarką, ale nie był jeszcze testowany. DJ potrzebuje Androida.
+
 ## Karty i druk
 
 **Gotowa gra:** wybierz ją na stronie i kliknij „Do druku”. Możesz też zrobić własną kopię i ją zmienić.
@@ -114,15 +130,18 @@ keyPassword=…
 
 Git pomija klucz i ten plik, więc ich kopię trzymaj w bezpiecznym miejscu poza komputerem.
 
-Zbuduj apkę:
+Zbuduj planszę do gry w podróży, a potem apkę. Planszę buduj ponownie po każdej zmianie w `web/src/table`:
 
 ```sh
+(cd ../web && npm ci && npm run table)
 ./gradlew -PtestBuildType=release testReleaseUnitTest assembleRelease
 ```
 
-Gotowy plik to `android/app/build/outputs/apk/release/app-release.apk`. Przy nowej wersji:
+Gotowy plik to `android/app/build/outputs/apk/release/app-release.apk`. Gry w podróży apka pobiera z repozytorium wpisanego w [PublicGames.kt](android/app/src/main/java/app/hipster/PublicGames.kt), więc zmień je na swoje `hipster-gry`.
 
-1. Zwiększ `versionCode` i `versionName` w [build.gradle.kts](android/app/build.gradle.kts), a potem zbuduj apkę.
+Przy nowej wersji:
+
+1. Zwiększ `versionCode` i `versionName` w [build.gradle.kts](android/app/build.gradle.kts), a potem zbuduj planszę i apkę.
 2. Zmień nazwę pliku na `hipster.apk` i dodaj go do nowego wydania w „Releases” na GitHubie. Strona zawsze pobiera najnowsze.
 
 Hipster to projekt prywatny, niezwiązany ze Spotify.

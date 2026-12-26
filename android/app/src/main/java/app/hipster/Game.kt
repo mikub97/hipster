@@ -25,7 +25,7 @@ class Game(
 ) : Player.Listener {
 
     /** Jedna karta od skanu do przejścia do następnej. */
-    private class Round(val uri: String, var randomStart: Boolean, val limitMs: Long?) {
+    private class Round(val uri: String, var randomStart: Boolean, val limitMs: Long?, val previous: Set<String> = emptySet()) {
         /** Adres, pod którym Spotify naprawdę gra utwór. Bywa inny niż na karcie, gdy Spotify podstawia inne wydanie. */
         var playing: String? = null
 
@@ -70,6 +70,17 @@ class Game(
         round = Round(uri, chosen.randomStart, chosen.length.limitMs)
         lastCard = uri
         begin()
+    }
+
+    /** Od razu zmienia utwór na następny. W grze w podróży między utworami nie ma skanowania. */
+    fun play(uri: String) {
+        val chosen = settings()
+        cancelTimers()
+        afterConnect = null
+        // Spotify może jeszcze zgłosić start poprzedniego utworu, który nie zdążył zagrać.
+        round = Round(uri, chosen.randomStart, chosen.length.limitMs, previous = setOfNotNull(round?.uri, round?.playing))
+        // Gdy DJ właśnie odpowiada na pytanie o zgodę, utwór ruszy po odpowiedzi.
+        if (awaitingConsent) show(GameState.Starting()) else begin()
     }
 
     fun toggle() {
@@ -244,7 +255,7 @@ class Game(
     /** Sprawdza, czy Spotify gra już utwór z karty, i ustala, gdzie zacząć i skończyć. */
     private fun accept(current: Round, state: PlayerState): Boolean {
         val isOurs = state.uri == current.uri || state.uri == replacements[current.uri] ||
-            (!state.paused && state.uri != current.before)
+            (!state.paused && state.uri != current.before && state.uri !in current.previous)
         if (!isOurs) return false
         timer.cancel(START)
         current.playing = state.uri

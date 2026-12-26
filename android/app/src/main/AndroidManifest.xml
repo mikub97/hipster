@@ -5,9 +5,11 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Muzykę pobiera Spotify, a logowanie idzie przez przeglądarkę. Bez tej zgody apka nie wyśle niczego sama,
-         także statystyk, które zbiera biblioteka do odczytu kodów. -->
-    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <!-- Tylko do gry w podróży: apka podaje planszę telefonom graczy w tej samej sieci.
+         Muzykę pobiera Spotify, a logowanie idzie przez przeglądarkę. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Od Androida 17 bez tej zgody telefony graczy nie połączą się z apką. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
     <uses-feature android:name="android.hardware.camera" />
 
@@ -19,6 +21,7 @@
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="Hipster"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:theme="@style/Theme.Hipster">
 
         <activity
@@ -45,7 +48,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Wysyłanie statystyk biblioteki do odczytu kodów. -->
+        <!-- Biblioteka do odczytu kodów nie wyśle swoich statystyk. -->
         <service
             android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"
             tools:node="remove" />

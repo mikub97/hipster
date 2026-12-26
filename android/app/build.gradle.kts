@@ -32,8 +32,8 @@ android {
         applicationId = "app.hipster"
         minSdk = 28
         targetSdk = 37
-        versionCode = 2
-        versionName = "1.0"
+        versionCode = 3
+        versionName = "1.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -70,6 +70,13 @@ android {
         buildConfig = true
     }
 }
+
+// Plansza „Gry w podróży” powstaje z kodu w web/ i nie ma jej w repozytorium.
+val checkTable = tasks.register("checkTable") {
+    val table = layout.projectDirectory.file("src/main/assets/table/index.html").asFile
+    doLast { require(table.exists()) { "Brakuje planszy do gry w podróży. Uruchom najpierw „npm ci” i „npm run table” w folderze web." } }
+}
+tasks.named("preBuild") { dependsOn(checkTable) }
 
 dependencies {
     // Spotify App Remote nie jest w Maven Central. Plik pochodzi z

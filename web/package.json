@@ -6,6 +6,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
+    "table": "tsc --noEmit && vite build --config vite.table.config.ts",
     "test": "vitest run"
   },
   "dependencies": {

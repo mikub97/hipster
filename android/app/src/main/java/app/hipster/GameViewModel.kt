@@ -12,6 +12,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
+import java.io.File
+import java.io.IOException
 
 /** Trzyma grę i połączenie ze Spotify, także gdy ekran powstaje od nowa. */
 class GameViewModel(application: Application) : AndroidViewModel(application) {
@@ -33,7 +35,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         settings = { settings },
         isOnline = ::isOnline,
         askForConsent = { askForConsent() },
-        onChange = { state = it },
+        onChange = {
+            state = it
+            travel?.musicChanged(it)
+        },
     ).also { player.listener = it }
 
     fun scan(uri: String) {
@@ -47,6 +52,33 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         store.settings = next
     }
 
+    /** Stół do gry w podróży. Zostaje otwarty, dopóki DJ go nie zamknie, także gdy ekran powstaje od nowa. */
+    var travel by mutableStateOf<Travel?>(null)
+        private set
+    var tableFailed by mutableStateOf(false)
+        private set
+
+    private val savedGame = SavedGameFile(File(application.filesDir, "stol.json"))
+
+    /** Gra przerwana przez zamknięcie apki albo null. */
+    fun interruptedGame() = savedGame.read()
+
+    fun openTable(saved: SavedGame?) {
+        if (travel != null) return
+        try {
+            travel = Travel(getApplication(), game, savedGame, saved)
+            tableFailed = false
+        } catch (_: IOException) {
+            tableFailed = true
+        }
+    }
+
+    fun closeTable() {
+        travel?.close(keep = false)
+        travel = null
+        tableFailed = false
+    }
+
     private fun isOnline(): Boolean {
         val connectivity = getApplication<Application>().getSystemService(ConnectivityManager::class.java)
         return connectivity.getNetworkCapabilities(connectivity.activeNetwork)
@@ -54,6 +86,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     override fun onCleared() {
+        travel?.close(keep = true)
         player.disconnect()
         timer.cancelAll()
     }
