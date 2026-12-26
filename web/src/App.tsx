@@ -10,6 +10,7 @@ import { Logo } from './Logo'
 import { Menu } from './Menu'
 import { PhoneApp } from './PhoneApp'
 import { Print } from './Print'
+import { PublicGame } from './Public'
 import { finishLogin, isLoggedIn } from './spotify'
 import { DECK_KEY, forgetSynced, gameName, GAMES_KEY, hasOwnDeck, loadDeleted, loadGames, loadSynced, loadYears, MAIN_GAME, removeGame, saveDeleted, saveGame, saveSynced, saveYears, takePlace, withCards, type Deck, type Game } from './storage'
 import type { GameStore } from './sync'
@@ -24,6 +25,7 @@ export type UpdateCards = (change: (cards: Card[]) => Card[], undoLabel?: string
 
 const UNDO_LIMIT = 50
 const HOW_TO = 'jak-grac'
+const PUBLIC = 'publiczna'
 const STEPS = { utwory: 'Dodaj utwory', talia: 'Karty', druk: 'Druk' }
 type Step = keyof typeof STEPS
 const SCENES = { utwory: 'sun', talia: 'paper', druk: 'ink' }
@@ -82,10 +84,10 @@ export function App() {
     ids: () => live.current.map((game) => game.id),
     read(id) {
       const game: Deck = live.current.find((other) => other.id === id) ?? loadSynced(id) ?? { name: '', cards: [] }
-      return { name: game.name, cards: game.cards, removed: game.removed, years: id === MAIN_GAME ? liveYears.current : {} }
+      return { name: game.name, cards: game.cards, removed: game.removed, shared: game.shared, years: id === MAIN_GAME ? liveYears.current : {} }
     },
-    apply(id, { name, cards, years, removed }) {
-      put({ id, name, cards, removed })
+    apply(id, { name, cards, years, removed, shared }) {
+      put({ id, name, cards, removed, shared })
       if (id === MAIN_GAME) changeYears(() => years)
       // Cofnięcie do stanu sprzed połączenia skasowałoby zmiany z drugiego urządzenia.
       setUndo((stack) => stack.filter(({ game }) => game.id !== id))
@@ -120,28 +122,35 @@ export function App() {
   const loading = sync.connected && !sync.ready && (sync.status.kind !== 'error' || !hasOwnDeck())
   useEffect(() => { if (loading) setMenu(false) }, [loading])
 
-  const [place, placeStep] = usePlace()
+  const [place, placeStep, publicStep] = usePlace()
   const lastPlace = useRef('#/gry')
   if (place === HOW_TO) return <HowTo back={lastPlace.current} />
   lastPlace.current = location.hash || '#/gry'
+  if (place === PUBLIC && placeStep) return <PublicGame key={placeStep} id={placeStep} printing={publicStep === 'druk'} copy={copy} />
   if (loading) return <Loading sync={sync} />
   if (!sync.connected && !hasOwnDeck()) return <Visitor sync={sync} />
 
   // Dopóki gra jest jedna, półka tylko by przeszkadzała.
-  const game = games.find(({ id }) => id === (place || (games.length === 1 ? MAIN_GAME : '')))
+  // Pierwsza gra istnieje zawsze, ale pusta nie ma po co stać obok innych.
+  const shelf = games.length > 1 ? games.filter(({ id, name, cards }) => id !== MAIN_GAME || name || cards.length) : games
+  const game = games.find(({ id }) => id === (place || (shelf.length === 1 ? shelf[0].id : '')))
   const step: Step = placeStep in STEPS ? (placeStep as Step) : game?.cards.length ? 'talia' : 'utwory'
 
   // „Cofnij” jest tylko tam, gdzie edytuje się karty, i dotyczy tylko otwartej gry.
   const lastChange = step === 'talia' ? undo.findLast((entry) => entry.game.id === game?.id) : undefined
   function undoLast() {
     if (!lastChange) return
-    put(lastChange.game)
+    // Cofnięcie zmiany w kartach nie może przy okazji udostępnić ani wycofać gry.
+    put({ ...lastChange.game, shared: game?.shared })
     setUndo(undo.filter((entry) => entry !== lastChange))
   }
-  function create(name: string) {
+  function create(name: string, cards: Card[] = []) {
     const id = crypto.randomUUID().slice(0, 8)
-    put({ id, name, cards: [] })
-    location.hash = gameLink(id, 'utwory')
+    put({ id, name, cards })
+    location.hash = gameLink(id, cards.length ? 'talia' : 'utwory')
+  }
+  function copy(name: string, cards: Card[]) {
+    create(live.current.some((game) => game.name === name) ? `${name} (kopia)` : name, cards)
   }
   function remove({ id, name }: Game) {
     if (!confirm(`Usunąć grę „${name}” ze wszystkimi kartami? ${sync.connected ? 'Odzyskasz ją tylko z historii repozytorium na GitHubie.' : 'Tego nie da się cofnąć.'}`)) return
@@ -168,7 +177,7 @@ export function App() {
     <div class={`scene ${game ? SCENES[step] : 'sun'}`}>
       <header class="top">
         <a class="home" href="#/gry" aria-label="Hipster, wszystkie gry"><Logo onDark={!!game && step === 'druk'} /></a>
-        {game && games.length > 1 && <a class="which" href="#/gry" title="Zmień grę">{gameName(game)}</a>}
+        {game && shelf.length > 1 && <a class="which" href="#/gry" title="Zmień grę">{gameName(game)}</a>}
         {game && (
           <nav class="steps" aria-label="Kroki">
             {Object.entries(STEPS).map(([key, label]) => (
@@ -187,7 +196,7 @@ export function App() {
       {!saved && <p class="alert page-alert" role="alert">Przeglądarka nie zapisała ostatnich zmian. Pobierz grę do pliku, żeby ich nie stracić.</p>}
       {sync.status.kind === 'error' && <p class="alert page-alert" role="alert">{sync.status.text} Zmiany są w tej przeglądarce.</p>}
 
-      {!game ? <Games games={games} create={create} />
+      {!game ? <Games games={shelf} create={create} withPublic={!sync.canShare} />
         : step === 'utwory' ? (
           <Import
             key={game.id}
@@ -202,7 +211,7 @@ export function App() {
         ) : !game.cards.length ? (
           <main class="blank"><h1>Najpierw utwory</h1><p class="lead">Ta gra nie ma jeszcze żadnej karty.</p><a class="button primary big" href={gameLink(game.id, 'utwory')}>Dodaj utwory <Icon name="next" /></a></main>
         ) : step === 'talia' ? (
-          <DeckView key={game.id} game={game} rename={rename} years={years} check={check} update={update} />
+          <DeckView key={game.id} game={game} rename={rename} years={years} check={check} update={update} sync={sync} setShared={(shared) => { change(game.id, (now) => ({ ...now, shared })); sync.syncNow() }} />
         ) : (
           <Print key={game.id} name={gameName(game)} cards={chosen} deckLink={gameLink(game.id, 'talia')} />
         )}

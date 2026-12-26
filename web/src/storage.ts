@@ -1,5 +1,6 @@
 import type { Card } from './deck'
 import { CARD_SIZES, DEFAULT_SETTINGS, PAPERS, type PrintSettings } from './layout'
+import type { Published } from './publish'
 import type { Connection, SharedState } from './sync'
 import type { YearCache } from './years'
 
@@ -8,6 +9,8 @@ export interface Deck {
   cards: Card[]
   /** Id kart usuniętych na stałe. Bez nich ta sama playlista dodałaby je znowu. */
   removed?: string[]
+  /** Czy gra jest publiczna. Bez wartości, dopóki nikt nie dotknął przełącznika. */
+  shared?: boolean
 }
 
 /** Podmienia karty i zapamiętuje te, które przy tym zniknęły. */
@@ -59,9 +62,9 @@ const otherGames = () => read<string[]>(GAMES_KEY, []).filter((id) => isGameId(i
 export const loadGames = (): Game[] =>
   [MAIN_GAME, ...new Set(otherGames())].map((id) => ({ ...read<Deck>(keyOf(DECK_KEY, id), { name: '', cards: [] }), id }))
 
-export function saveGame({ id, name, cards, removed }: Game): boolean {
+export function saveGame({ id, name, cards, removed, shared }: Game): boolean {
   const known = otherGames()
-  return write(keyOf(DECK_KEY, id), { name, cards, removed }) && (id === MAIN_GAME || known.includes(id) || write(GAMES_KEY, [...known, id]))
+  return write(keyOf(DECK_KEY, id), { name, cards, removed, shared }) && (id === MAIN_GAME || known.includes(id) || write(GAMES_KEY, [...known, id]))
 }
 
 export function removeGame(id: string) {
@@ -93,6 +96,7 @@ export const saveLimits = (limits: typeof DEFAULT_LIMITS) => void write(LIMITS_K
 
 const CONNECTION_KEY = 'hipster:github'
 const SYNCED_KEY = 'hipster:synced'
+const PUBLISHED_KEY = 'hipster:published'
 
 export const loadConnection = () => read<Connection | null>(CONNECTION_KEY, null)
 export const saveConnection = (connection: Connection) => write(CONNECTION_KEY, connection)
@@ -100,10 +104,14 @@ export const saveConnection = (connection: Connection) => write(CONNECTION_KEY, 
 export const loadSynced = (id: string) => read<SharedState | null>(keyOf(SYNCED_KEY, id), null)
 export const saveSynced = (id: string, state: SharedState) => void (write(keyOf(SYNCED_KEY, id), state) || forgetSynced(id))
 export const forgetSynced = (id: string) => localStorage.removeItem(keyOf(SYNCED_KEY, id))
+/** Co ostatnio udostępniono z tej przeglądarki. */
+export const loadPublished = () => read<Published>(PUBLISHED_KEY, {})
+export const savePublished = (published: Published) => void write(PUBLISHED_KEY, published)
 export function forgetConnection() {
   for (const key of Object.keys(localStorage)) if (key === SYNCED_KEY || key.startsWith(`${SYNCED_KEY}:`)) localStorage.removeItem(key)
   localStorage.removeItem(CONNECTION_KEY)
   localStorage.removeItem(DELETED_KEY)
+  localStorage.removeItem(PUBLISHED_KEY)
 }
 
 const PLACE_KEY = 'hipster:place'

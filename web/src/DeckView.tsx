@@ -8,7 +8,9 @@ import { Icon } from './Icon'
 import { bestOf, cleanTitle, duplicateGroups, fold, withCleanTitle } from './normalize'
 import { countByYear, pickDeck } from './pick'
 import { useRemoval } from './removal'
+import { Share } from './Share'
 import { gameName, loadLimits, saveLimits, type Game } from './storage'
+import type { Sync } from './SyncPanel'
 import { cardCount, plural, splitTags } from './text'
 import { YearStrip, type useYearCheck } from './YearCheck'
 import { YearsSwitch } from './YearsSwitch'
@@ -20,6 +22,8 @@ interface Props {
   years: YearCache
   check: ReturnType<typeof useYearCheck>
   update: UpdateCards
+  sync: Sync
+  setShared: (shared: boolean) => void
 }
 
 const FILTERS = { all: 'Wszystkie', different: 'Dwa możliwe lata', unchecked: 'Niesprawdzony rok', duplicates: 'Powtórzone piosenki', pinned: 'Zostające przy zmniejszaniu', aside: 'Odłożone wcześniej' }
@@ -31,7 +35,7 @@ const USUAL_SIZE = 60
 const PAGE = 120
 const number = (text: string) => (Number.parseInt(text, 10) > 0 ? Number.parseInt(text, 10) : undefined)
 
-export function DeckView({ game, rename, years, check, update }: Props) {
+export function DeckView({ game, rename, years, check, update, sync, setShared }: Props) {
   // Nie zapamiętuję tych wyborów: po każdym wejściu tytuły i lata są schowane, żeby nikt nie podejrzał ich przypadkiem.
   const [listed, setListed] = useState(false)
   const [showYears, setShowYears] = useState(false)
@@ -107,6 +111,7 @@ export function DeckView({ game, rename, years, check, update }: Props) {
   return (
     <main class="deck">
       <Overview game={game} cards={cards} rename={rename} update={update} />
+      {sync.canShare && <Share game={game} sync={sync} setShared={setShared} />}
       {aside.length > 0 && (
         <div class="strip">
           <p><strong>{plural(aside.length, 'karta jest', 'karty są', 'kart jest')} poza grą.</strong> To karty odłożone wcześniej. Teraz kart już się nie odkłada, więc dodaj je do gry albo usuń.</p>

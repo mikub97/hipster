@@ -1,12 +1,14 @@
 import { useState } from 'preact/hooks'
 import { Icon } from './Icon'
 import { MOUSTACHE } from './layout'
+import { PublicGames } from './Public'
 import { gameName, type Game } from './storage'
 import { cardCount } from './text'
 
 export const gameLink = (id: string, step?: string) => `#/${id}${step ? `/${step}` : ''}`
 
-export function Games({ games, create }: { games: Game[]; create: (name: string) => void }) {
+/** Półka. Twórca publicznych gier ma je wszystkie u siebie, więc ich spisu nie potrzebuje. */
+export function Games({ games, create, withPublic }: { games: Game[]; create: (name: string) => void; withPublic: boolean }) {
   const [naming, setNaming] = useState(false)
 
   function submit(event: SubmitEvent) {
@@ -26,7 +28,7 @@ export function Games({ games, create }: { games: Game[]; create: (name: string)
               <a class={`box box-${index % 4}`} href={gameLink(game.id)}>
                 <span class="box-name">{gameName(game)}</span>
                 <svg aria-hidden="true" viewBox="-150 -8 300 104"><path d={MOUSTACHE} /></svg>
-                <span class="box-count">{game.cards.length ? cardCount(chosen) : 'Czeka na utwory'}</span>
+                <span class="box-count">{game.cards.length ? cardCount(chosen) : 'Czeka na utwory'}{game.shared && ', publiczna'}</span>
               </a>
             </li>
           )
@@ -46,6 +48,7 @@ export function Games({ games, create }: { games: Game[]; create: (name: string)
           )}
         </li>
       </ul>
+      {withPublic && <section class="stack"><h2>Gry publiczne</h2><PublicGames empty="Nie ma jeszcze żadnej." /></section>}
     </main>
   )
 }

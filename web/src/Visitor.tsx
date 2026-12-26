@@ -4,6 +4,7 @@ import { Head } from './Head'
 import { Icon } from './Icon'
 import { Logo } from './Logo'
 import { PhoneApp } from './PhoneApp'
+import { PublicGames } from './Public'
 import { SyncPanel, type Sync } from './SyncPanel'
 
 /** Strona dla graczy. Gry zmienia tylko osoba z kluczem do repozytorium. */
@@ -16,7 +17,7 @@ export function Visitor({ sync }: { sync: Sync }) {
         <div class="split-text">
           <h1>Posłuchaj. Zgadnij rok.</h1>
           <p class="lead">Hipster to karciana gra muzyczna. Skanujesz kod z karty, Spotify gra utwór, a wy ustalacie, z którego jest roku.</p>
-          <p class="lead">Pierwsza gra jest w przygotowaniu.</p>
+          <PublicGames empty="Pierwsza gra jest w przygotowaniu." />
           <a class="button big" href="#/jak-grac"><Icon name="play" /> Zobacz, jak grać</a>
           <button class="link" onClick={() => setEntering(true)}>Wejście dla twórcy gry</button>
         </div>

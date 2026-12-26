@@ -12,6 +12,8 @@ export interface SharedState {
   years: YearCache
   /** Id kart usuniętych na stałe. Nie ma go, gdy nikt nic nie usunął. */
   removed?: string[]
+  /** Czy gra jest publiczna. */
+  shared?: boolean
 }
 
 export interface Connection {
@@ -35,7 +37,7 @@ const ids = (state: SharedState) => state.cards.map((card) => card.id).join()
 const removedIds = (state: SharedState) => [...(state.removed ?? [])].sort().join()
 
 export function sameState(a: SharedState, b: SharedState): boolean {
-  if (a.name !== b.name || ids(a) !== ids(b) || removedIds(a) !== removedIds(b) || !a.cards.every((card, index) => sameCard(card, b.cards[index]))) return false
+  if (a.name !== b.name || a.shared !== b.shared || ids(a) !== ids(b) || removedIds(a) !== removedIds(b) || !a.cards.every((card, index) => sameCard(card, b.cards[index]))) return false
   const keys = Object.keys(a.years)
   return keys.length === Object.keys(b.years).length && keys.every((key) => {
     const [x, y] = [a.years[key], b.years[key]]
@@ -84,10 +86,17 @@ export function merge(base: SharedState | null, local: SharedState, remote: Shar
   const [wasGone, goneHere, goneThere] = [base, local, remote].map((state) => new Set(state?.removed))
   const removed = [...new Set([...goneThere, ...goneHere])].filter((id) => !kept.has(id) && ((goneHere.has(id) && goneThere.has(id)) || !wasGone.has(id)))
   const localName = base ? local.name !== base.name : !remote.name
-  return { name: localName ? local.name : remote.name, cards, years: { ...remote.years, ...local.years }, removed: removed.length ? removed : undefined }
+  // Strona sprzed tej funkcji gubi to pole, więc jego brak na serwerze nic nie znaczy.
+  const localShared = remote.shared === undefined || (base !== null && local.shared !== base.shared)
+  return {
+    name: localName ? local.name : remote.name, cards, years: { ...remote.years, ...local.years },
+    removed: removed.length ? removed : undefined, shared: localShared ? local.shared : remote.shared,
+  }
 }
 
 class Conflict extends Error {}
+/** Klucz jest dobry, ale nie wolno mu pisać w tym repozytorium. */
+export class NoAccess extends Error {}
 
 async function request(connection: Connection, path: string, init: RequestInit = {}, accept = 'application/vnd.github+json'): Promise<Response> {
   let response: Response
@@ -102,7 +111,7 @@ async function request(connection: Connection, path: string, init: RequestInit =
     throw new Error('Brak połączenia z GitHubem. Sprawdź internet.')
   }
   if (response.status === 401) throw new Error('GitHub nie przyjmuje klucza dostępu. Pewnie wygasł, więc utwórz nowy i połącz ponownie.')
-  if (response.status === 403 && init.method) throw new Error('Ten klucz nie pozwala zapisywać. Ustaw w nim uprawnienie Contents: Read and write.')
+  if (response.status === 403 && init.method) throw new NoAccess('Ten klucz nie pozwala zapisywać. Ustaw w nim uprawnienie Contents: Read and write.')
   if (response.status === 403 || response.status === 429) throw new Error('GitHub odrzucił zapytanie, być może z powodu limitu. Spróbuję ponownie później.')
   return response
 }
@@ -116,36 +125,54 @@ export async function checkConnection(connection: Connection): Promise<void> {
   if (!(await response.json()).private) throw new Error(`Repozytorium ${connection.repo} jest publiczne, więc gracze zobaczyliby w nim lata. Wybierz prywatne.`)
 }
 
-async function pull(connection: Connection, file: string): Promise<{ state: SharedState | null; sha?: string }> {
+export async function readFile(connection: Connection, file: string): Promise<{ text: string; sha: string } | null> {
   const response = await request(connection, `/contents/${file}`)
-  if (response.status === 404) return { state: null }
+  if (response.status === 404) return null
   if (!response.ok) throw new Error(`GitHub odpowiedział błędem ${response.status}.`)
   const { sha, content, encoding } = await response.json()
-  let text: string
-  if (encoding === 'base64') text = new TextDecoder().decode(Uint8Array.from(atob(content.replace(/\s/g, '')), (char) => char.charCodeAt(0)))
+  if (encoding === 'base64') return { sha, text: new TextDecoder().decode(Uint8Array.from(atob(content.replace(/\s/g, '')), (char) => char.charCodeAt(0))) }
   // Plik większy niż 1 MB przychodzi bez treści i trzeba go pobrać osobno.
-  else text = await (await request(connection, `/git/blobs/${sha}`, {}, 'application/vnd.github.raw+json')).text()
+  return { sha, text: await (await request(connection, `/git/blobs/${sha}`, {}, 'application/vnd.github.raw+json')).text() }
+}
 
+/** Zapisuje albo, przy text równym null, usuwa plik. Extra to dodatkowe pola zapytania. */
+export async function writeFile(connection: Connection, file: string, text: string | null, message: string, sha?: string, extra = {}): Promise<void> {
+  let content: string | undefined
+  if (text !== null) {
+    const bytes = new TextEncoder().encode(text)
+    let binary = ''
+    for (let start = 0; start < bytes.length; start += 0x8000) binary += String.fromCharCode(...bytes.subarray(start, start + 0x8000))
+    content = btoa(binary)
+  }
+  const response = await request(connection, `/contents/${file}`, { method: text === null ? 'DELETE' : 'PUT', body: JSON.stringify({ message, content, sha, ...extra }) })
+  // Ktoś zapisał w międzyczasie: 409 przy nieaktualnym sha, 422 przy jego braku.
+  if (response.status === 409 || response.status === 422) throw new Conflict('Inne urządzenie zapisuje w tej samej chwili. Spróbuję ponownie później.')
+  if (response.status === 404) throw new NoAccess(`Nie mogę zapisać w ${connection.repo}. Sprawdź, czy klucz ma uprawnienie Contents: Read and write.`)
+  if (!response.ok) throw new Error(`GitHub odpowiedział błędem ${response.status}.`)
+}
+
+async function pull(connection: Connection, file: string): Promise<{ state: SharedState | null; sha?: string }> {
+  const found = await readFile(connection, file)
+  if (!found) return { state: null }
   let data
   try {
-    data = JSON.parse(text)
+    data = JSON.parse(found.text)
   } catch {
     throw new Error(`Plik ${file} na GitHubie jest uszkodzony. Przywróć jego poprzednią wersję z historii repozytorium.`)
   }
   if (data?.version !== VERSION || !Array.isArray(data.cards)) throw new Error('Dane na GitHubie zapisała nowsza wersja strony. Odśwież stronę.')
-  return { sha, state: { name: String(data.name ?? ''), cards: data.cards.filter((card: Card) => isTrackId(card?.id)), years: data.years ?? {}, removed: Array.isArray(data.removed) ? data.removed.filter(isTrackId) : undefined } }
+  return {
+    sha: found.sha,
+    state: {
+      name: String(data.name ?? ''), cards: data.cards.filter((card: Card) => isTrackId(card?.id)), years: data.years ?? {},
+      removed: Array.isArray(data.removed) ? data.removed.filter(isTrackId) : undefined,
+      shared: typeof data.shared === 'boolean' ? data.shared : undefined,
+    },
+  }
 }
 
-async function push(connection: Connection, file: string, state: SharedState, sha?: string): Promise<void> {
-  const bytes = new TextEncoder().encode(JSON.stringify({ version: VERSION, ...state }))
-  let binary = ''
-  for (let start = 0; start < bytes.length; start += 0x8000) binary += String.fromCharCode(...bytes.subarray(start, start + 0x8000))
-  const response = await request(connection, `/contents/${file}`, { method: 'PUT', body: JSON.stringify({ message: 'Zapis z generatora', content: btoa(binary), sha }) })
-  // Ktoś zapisał w międzyczasie: 409 przy nieaktualnym sha, 422 przy jego braku.
-  if (response.status === 409 || response.status === 422) throw new Conflict()
-  if (response.status === 404) throw new Error(`Nie mogę zapisać w ${connection.repo}. Sprawdź, czy klucz ma uprawnienie Contents: Read and write.`)
-  if (!response.ok) throw new Error(`GitHub odpowiedział błędem ${response.status}.`)
-}
+const push = (connection: Connection, file: string, state: SharedState, sha?: string) =>
+  writeFile(connection, file, JSON.stringify({ version: VERSION, ...state }), 'Zapis z generatora', sha)
 
 /**
  * Pobiera zmiany z innych urządzeń, łączy je z tutejszymi i zapisuje wynik.

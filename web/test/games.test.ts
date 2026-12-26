@@ -22,11 +22,11 @@ function browser(initial: Record<string, unknown> = {}) {
   const store: GameStore = {
     ids: () => loadGames().map((game) => game.id),
     read(id) {
-      const { name, cards, removed }: Deck = loadGames().find((game) => game.id === id) ?? loadSynced(id) ?? { name: '', cards: [] }
-      return { name, cards, removed, years: id === MAIN_GAME ? loadYears() : {} }
+      const { name, cards, removed, shared }: Deck = loadGames().find((game) => game.id === id) ?? loadSynced(id) ?? { name: '', cards: [] }
+      return { name, cards, removed, shared, years: id === MAIN_GAME ? loadYears() : {} }
     },
-    apply(id, { name, cards, years, removed }) {
-      saveGame({ id, name, cards, removed })
+    apply(id, { name, cards, years, removed, shared }) {
+      saveGame({ id, name, cards, removed, shared })
       if (id === MAIN_GAME) saveYears(years)
     },
     drop: removeGame,
@@ -269,5 +269,35 @@ describe('karty usunięte z gry', () => {
     await phone.sync()
     expect(phone.game(MAIN_GAME)!.cards.find((c) => c.id === id(2))?.year).toBe(1999)
     expect(phone.game(MAIN_GAME)!.removed).toBeUndefined()
+  })
+})
+
+describe('przełącznik „Udostępnij”', () => {
+  const file = (shared?: boolean) => ({ version: 1, name: 'A', cards: [card(1)], years: {}, shared })
+
+  it('przechodzi na drugie urządzenie, w obie strony', async () => {
+    fakeGitHub({ 'hipster.json': file() })
+    const [one, two] = [browser(), browser()]
+    await one.sync()
+    await two.sync()
+    one.run(() => saveGame({ ...one.game(MAIN_GAME)!, shared: true }))
+    await one.sync()
+    await two.sync()
+    expect(two.game(MAIN_GAME)!.shared).toBe(true)
+    two.run(() => saveGame({ ...two.game(MAIN_GAME)!, shared: false }))
+    await two.sync()
+    await one.sync()
+    expect(one.game(MAIN_GAME)!.shared).toBe(false)
+  })
+
+  it('nie gaśnie, gdy plik zapisze strona sprzed tej funkcji', async () => {
+    const server = fakeGitHub({ 'hipster.json': file(true) })
+    const page = browser()
+    await page.sync()
+    const old = { version: 1, name: 'A', cards: [card(1), card(2)], years: {} }
+    server.files.set('hipster.json', { content: Buffer.from(JSON.stringify(old)).toString('base64'), sha: 'stara' })
+    await page.sync()
+    expect(page.game(MAIN_GAME)!.shared).toBe(true)
+    expect(server.read('hipster.json')).toMatchObject({ shared: true, cards: [{ id: id(1) }, { id: id(2) }] })
   })
 })

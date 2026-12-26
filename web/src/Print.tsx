@@ -20,7 +20,8 @@ import { cardCount, message } from './text'
 interface Props {
   name: string
   cards: Card[]
-  deckLink: string
+  /** Gdzie poprawia się lata. Cudzej gry nie da się poprawić. */
+  deckLink?: string
 }
 
 const MODES: Record<Mode, string> = {
@@ -126,8 +127,8 @@ export function Print({ name, cards, deckLink }: Props) {
         <h1>{ready ? 'Gra gotowa do druku' : cards.length ? 'Jeszcze chwila' : 'W grze nie ma kart'}</h1>
         {cards.length > 0 && <p class="lead">{cardCount(cards.length)} na {sheets} {sheets === 1 ? 'kartce' : 'kartkach'} {PAPERS[settings.paper].name}, {single ? 'jednostronnie' : 'dwustronnie'}.</p>}
 
-        {withoutYear.length > 0 && <p class="alert">Brak roku: {cardCount(withoutYear.length)}. <a href={deckLink}>Uzupełnij lata</a></p>}
-        {unchecked > 0 && <p class="alert">Niesprawdzony rok: {cardCount(unchecked)}. Na kartach mogą być błędne odpowiedzi. <a href={deckLink}>Sprawdź lata</a></p>}
+        {withoutYear.length > 0 && <p class="alert">Brak roku: {cardCount(withoutYear.length)}. {deckLink && <a href={deckLink}>Uzupełnij lata</a>}</p>}
+        {unchecked > 0 && <p class="alert">Niesprawdzony rok: {cardCount(unchecked)}. Na kartach mogą być błędne odpowiedzi. {deckLink && <a href={deckLink}>Sprawdź lata</a>}</p>}
         {error && <p class="alert" role="alert">{error}</p>}
         <Chart cards={cards} />
 

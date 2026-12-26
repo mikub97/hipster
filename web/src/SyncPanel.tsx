@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { forgetConnection, loadConnection, loadSynced, MAIN_GAME, saveConnection } from './storage'
+import { canPublish, OWNER, PUBLIC_REPO, publishGames } from './publish'
+import { forgetConnection, loadConnection, loadPublished, loadSynced, MAIN_GAME, saveConnection, savePublished } from './storage'
 import { checkConnection, sameState, syncGames, type GameStore } from './sync'
 import { message } from './text'
 
@@ -16,6 +17,8 @@ export function useSync(store: GameStore, changed: unknown[]) {
   const [status, setStatus] = useState<SyncStatus>({ kind: connection ? 'waiting' : 'off' })
   // Do końca pierwszego połączenia nie wiadomo, jakie gry są na GitHubie.
   const [ready, setReady] = useState(() => loadSynced(MAIN_GAME) !== null)
+  const [published, setPublished] = useState(loadPublished)
+  const [shareError, setShareError] = useState('')
   const running = useRef(false)
   const again = useRef(false)
   const lastRun = useRef(0)
@@ -38,6 +41,17 @@ export function useSync(store: GameStore, changed: unknown[]) {
       await syncGames(target, store)
       setStatus({ kind: 'saved', at: Date.now() })
       setReady(true)
+      // Publiczne kopie są osobno, bo ich kłopoty nie mogą wyglądać na nieudany zapis gier.
+      if (canPublish(target)) {
+        try {
+          const next = await publishGames(target, store.ids().map((id) => ({ id, ...store.read(id) })), loadPublished())
+          savePublished(next)
+          setPublished(next)
+          setShareError('')
+        } catch (error) {
+          setShareError(message(error))
+        }
+      }
     } catch (error) {
       setStatus({ kind: 'error', text: message(error) })
     }
@@ -74,6 +88,9 @@ export function useSync(store: GameStore, changed: unknown[]) {
     connected: connection !== null,
     ready,
     repo: connection?.repo ?? '',
+    canShare: connection !== null && canPublish(connection),
+    published,
+    shareError,
     syncNow: () => void run(),
     async connect(repo: string, token: string) {
       const next = { repo: repo.trim(), token: token.trim() }
@@ -86,6 +103,8 @@ export function useSync(store: GameStore, changed: unknown[]) {
     },
     disconnect() {
       forgetConnection()
+      setPublished({})
+      setShareError('')
       setConnection(null)
       setStatus({ kind: 'off' })
     },
@@ -103,14 +122,12 @@ export function syncText(status: SyncStatus): string {
   return status.kind === 'busy' ? 'Zapisuję na GitHubie…' : 'Zaraz zapiszę na GitHubie…'
 }
 
-/** Właściciela podaje workflow, bo strona może mieć własną domenę. */
-const owner: string = import.meta.env.VITE_OWNER ?? ''
 const TOKEN_URL = 'https://github.com/settings/personal-access-tokens/new?' + new URLSearchParams({
-  name: 'Hipster', description: 'Zapis gier z generatora kart', expires_in: '366', contents: 'write', ...(owner && { target_name: owner }),
+  name: 'Hipster', description: 'Zapis gier z generatora kart', expires_in: '366', contents: 'write', ...(OWNER && { target_name: OWNER }),
 })
 
 export function SyncPanel({ sync }: { sync: Sync }) {
-  const [repo, setRepo] = useState(owner && `${owner}/hipster-dane`)
+  const [repo, setRepo] = useState(OWNER && `${OWNER}/hipster-dane`)
   const [token, setToken] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -138,7 +155,7 @@ export function SyncPanel({ sync }: { sync: Sync }) {
             <summary>Skąd wziąć klucz dostępu</summary>
             <ol>
               <li>Otwórz <a href={TOKEN_URL} target="_blank" rel="noreferrer">formularz nowego klucza na GitHubie</a>. Nazwa i uprawnienia są już wpisane.</li>
-              <li>W „Repository access” wybierz „Only select repositories” i wskaż swoje prywatne repozytorium na dane.</li>
+              <li>W „Repository access” wybierz „Only select repositories” i wskaż swoje prywatne repozytorium na dane oraz „{PUBLIC_REPO}”, w którym leżą gry publiczne.</li>
               <li>Sprawdź, że w „Permissions” jest „Contents: Read and write”, i kliknij „Generate token”.</li>
               <li>Skopiuj klucz i wklej go poniżej. Ten sam klucz wklej na pozostałych urządzeniach, bo GitHub pokaże go tylko raz.</li>
             </ol>

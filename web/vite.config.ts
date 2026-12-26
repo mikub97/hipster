@@ -4,7 +4,7 @@ import { defineConfig, type Plugin } from 'vite'
 /** Strona łączy się tylko z tymi adresami i nie wykona obcego skryptu, który mógłby odczytać klucze dostępu. */
 const POLICY = [
   "default-src 'self'",
-  "connect-src 'self' https://accounts.spotify.com https://api.spotify.com https://musicbrainz.org https://api.github.com",
+  "connect-src 'self' https://accounts.spotify.com https://api.spotify.com https://musicbrainz.org https://api.github.com https://raw.githubusercontent.com",
   "img-src 'self' data:",
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self' data:",
