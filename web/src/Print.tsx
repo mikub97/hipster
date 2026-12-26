@@ -5,6 +5,8 @@ import boldUrl from './fonts/FiraSans-ExtraBold.ttf?url'
 import mediumUrl from './fonts/FiraSans-Medium.ttf?url'
 import japaneseBoldUrl from './fonts/NotoSansJP-ExtraBold.ttf?url'
 import japaneseMediumUrl from './fonts/NotoSansJP-Medium.ttf?url'
+import koreanBoldUrl from './fonts/NotoSansKR-ExtraBold.ttf?url'
+import koreanMediumUrl from './fonts/NotoSansKR-Medium.ttf?url'
 // Bez no-inline tak mały plik trafiłby do kodu jako data:, a tego nie przepuszcza polityka bezpieczeństwa strony.
 import displayUrl from './fonts/Fraunces-digits.ttf?no-inline'
 import { CARD_SIZES, gridFor, layoutCards, layoutTestSheet, PAPERS, printOrder, type Measure, type Mode, type Page, type PrintSettings, type Shape } from './layout'
@@ -42,8 +44,13 @@ async function loadTools(titles: string, artists: string) {
   const [pdf, medium, bold, display] = await Promise.all([import('./pdf'), font(mediumUrl), font(boldUrl), font(displayUrl)])
   const fonts: Fonts = { medium, bold, display }
   const { missing } = pdf.textTools(fonts)
-  if (missing(titles, 'medium').length) fonts['medium-jp'] = await font(japaneseMediumUrl)
-  if (missing(artists, 'bold').length) fonts['bold-jp'] = await font(japaneseBoldUrl)
+  // Koreański font ma tylko hangul. Resztę, także znaki takie jak ★, ma japoński.
+  const hangul = (char: string) => /\p{Script=Hangul}/u.test(char)
+  const extra = [['medium', missing(titles, 'medium'), japaneseMediumUrl, koreanMediumUrl], ['bold', missing(artists, 'bold'), japaneseBoldUrl, koreanBoldUrl]] as const
+  await Promise.all(extra.map(async ([name, chars, japanese, korean]) => {
+    if (!chars.every(hangul)) fonts[`${name}-jp`] = await font(japanese)
+    if (chars.some(hangul)) fonts[`${name}-kr`] = await font(korean)
+  }))
   for (const [name, data] of Object.entries(fonts)) document.fonts.add(await new FontFace(`karta-${name}`, data).load())
   return { ...pdf.textTools(fonts), render: (pages: Page[], title: string, mode: Mode) => pdf.renderPdf(pages, fonts, title, mode) }
 }
@@ -237,7 +244,7 @@ function Shapes({ shapes }: { shapes: Shape[] }) {
         if (shape.kind === 'qr')
           return <path d={shape.bars.map(([col, row, length]) => `M${shape.x + col * shape.module} ${shape.y + row * shape.module}h${length * shape.module}v${shape.module}h${-length * shape.module}z`).join('')} />
         if (shape.kind === 'path') return <path d={shape.d} fill={shape.fill} transform={`translate(${shape.x} ${shape.y}) scale(${shape.scale})`} />
-        return <text x={shape.x} y={shape.y} font-size={shape.size} font-family={`karta-${shape.font}, karta-${shape.font}-jp`} fill={shape.color} text-anchor={ANCHORS[shape.align]}>{shape.text}</text>
+        return <text x={shape.x} y={shape.y} font-size={shape.size} font-family={['', '-jp', '-kr'].map((end) => `karta-${shape.font}${end}`).join()} fill={shape.color} text-anchor={ANCHORS[shape.align]}>{shape.text}</text>
       })}
     </>
   )

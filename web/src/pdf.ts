@@ -1,8 +1,8 @@
 import { jsPDF } from 'jspdf'
 import type { FontName, Measure, Mode, Page } from './layout'
 
-/** Font japoński jest duży, więc jest tylko wtedy, gdy na kartach są znaki, których nie ma główny font. */
-export type Fonts = Record<FontName, ArrayBuffer> & Partial<Record<'medium-jp' | 'bold-jp', ArrayBuffer>>
+/** Fonty japoński i koreański są duże, więc są tylko wtedy, gdy na kartach są znaki, których nie ma główny font. */
+export type Fonts = Record<FontName, ArrayBuffer> & Partial<Record<`${'medium' | 'bold'}-${'jp' | 'kr'}`, ArrayBuffer>>
 
 const PT = 72 / 25.4
 const FAMILY = 'Fira Sans'
@@ -28,12 +28,15 @@ function hasGlyph(doc: jsPDF, font: string, char: string): boolean {
   return metadata.characterToGlyph(char.codePointAt(0)!) > 0
 }
 
-/** Dzieli tekst na kawałki z jednym fontem. Font japoński dostaje tylko te znaki, których nie ma główny. */
+/** Główny font, a po nim te, które uzupełniają jego braki. */
+const withFallbacks = (fonts: Fonts, font: FontName) => [font, `${font}-jp`, `${font}-kr`].filter((name) => name in fonts)
+
+/** Dzieli tekst na kawałki z jednym fontem. Dodatkowe fonty dostają tylko te znaki, których nie ma główny. */
 function split(doc: jsPDF, fonts: Fonts, text: string, font: FontName): { text: string; font: string; width: number }[] {
-  const japanese = `${font}-jp`
+  const names = withFallbacks(fonts, font)
   const parts: { text: string; font: string }[] = []
   for (const char of text.normalize('NFC')) {
-    const own = !(japanese in fonts) || hasGlyph(doc, font, char) || !hasGlyph(doc, japanese, char) ? font : japanese
+    const own = names.length === 1 ? font : names.find((name) => hasGlyph(doc, name, char)) ?? font
     const last = parts.at(-1)
     if (last?.font === own) last.text += char
     else parts.push({ text: char, font: own })
@@ -49,7 +52,7 @@ export function textTools(fonts: Fonts): { measure: Measure; missing: (text: str
   return {
     measure: (text, font) => total(split(doc, fonts, text, font)),
     missing: (text, font) => [...new Set(text.normalize('NFC').replace(/\s/g, ''))]
-      .filter((char) => !hasGlyph(doc, font, char) && !(`${font}-jp` in fonts && hasGlyph(doc, `${font}-jp`, char))),
+      .filter((char) => !withFallbacks(fonts, font).some((name) => hasGlyph(doc, name, char))),
   }
 }
 

@@ -194,14 +194,17 @@ describe('zawartość kart', () => {
   })
 })
 
-describe('japońskie znaki', () => {
-  const both = { ...fonts, 'medium-jp': font('NotoSansJP-Medium'), 'bold-jp': font('NotoSansJP-ExtraBold') }
+describe('japońskie i koreańskie znaki', () => {
+  const both = { ...fonts, 'medium-jp': font('NotoSansJP-Medium'), 'bold-jp': font('NotoSansJP-ExtraBold'), 'medium-kr': font('NotoSansKR-Medium'), 'bold-kr': font('NotoSansKR-ExtraBold') }
   const tools = textTools(both)
 
-  it('font japoński ma kanę, kanji i znaki przestankowe', () => {
+  it('dodatkowe fonty mają kanę, kanji, hangul i znaki przestankowe', () => {
     for (const font of ['medium', 'bold'] as const) {
       expect(tools.missing('心臓の扉 夜に駆ける ドライフラワー 残酷な天使のテーゼ 髙橋 山﨑 剝 塡 「」『』、。・ー～ ！？ ★♪ ｶﾀｶﾅ', font)).toEqual([])
-      expect(tools.missing('사랑', font)).toEqual(['사', '랑'])
+      expect(tools.missing('강남스타일 사랑을 했다 뚫훍송 ㅋㅋ', font)).toEqual([])
+      // macOS zapisuje nazwy z sylabami rozłożonymi na litery.
+      expect(tools.missing('봄날'.normalize('NFD'), font)).toEqual([])
+      expect(tools.missing('Hej 🎸', font)).toEqual(['🎸'])
     }
   })
 
@@ -209,15 +212,15 @@ describe('japońskie znaki', () => {
     for (const text of ['Zażółć Gęślą & Coração', 'AVA To 11', '']) expect(tools.measure(text, 'bold')).toBe(measure(text, 'bold'))
   })
 
-  it('drukuje japońskie i łacińskie znaki obok siebie, w środku karty', async () => {
-    const card = { ...deck(1)[0], title: '心臓の扉', artist: '山田 Trio 東京', year: 1987 }
+  it.each([['心臓の扉', '山田 Trio 東京'], ['강남스타일', '아이유 Trio 山田']])('drukuje %s obok znaków łacińskich, w środku karty', async (title, artist) => {
+    const card = { ...deck(1)[0], title, artist, year: 1987 }
     const layout = layoutCards([card], DEFAULT_SETTINGS, tools.measure)
     const pages = await render(renderPdf(layout, both, 'Talia', 'long'))
     const texts = pages[1].texts
     const middle = pages[1].texts.find((item) => item.text === '1987')!.x
-    expect(texts.find((item) => item.text === '心臓の扉')!.x).toBeCloseTo(middle, 1)
-    const line = texts.filter((item) => /山田|Trio|東京/.test(item.text))
-    expect(line.map((item) => item.text.trim()).join(' ')).toBe('山田 Trio 東京')
+    expect(texts.find((item) => item.text === title)!.x).toBeCloseTo(middle, 1)
+    const line = texts.filter((item) => artist.includes(item.text.trim()))
+    expect(line.map((item) => item.text.trim()).join(' ')).toBe(artist)
     expect(line[0].y).toBe(line.at(-1)!.y)
   })
 
