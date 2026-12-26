@@ -13,6 +13,7 @@ import displayUrl from './fonts/Fraunces-digits.ttf?no-inline'
 import { CARD_SIZES, gridFor, layoutCards, layoutTestSheet, PAPERS, printOrder, type Measure, type Mode, type Page, type PrintSettings, type Shape } from './layout'
 import type { Fonts } from './pdf'
 import { reloadIfOutdated } from './outdated'
+import { Shapes } from './Shapes'
 import { loadPrint, savePrint } from './storage'
 import { cardCount, message } from './text'
 
@@ -225,8 +226,6 @@ function CardView({ side, size }: { side: CardSide; size: number }) {
   )
 }
 
-const ANCHORS = { left: 'start', center: 'middle', right: 'end' } as const
-
 function PageView({ page }: { page: Page }) {
   const { width, height } = page
   const turn = page.rotated ? `rotate(180 ${width / 2} ${height / 2}) ` : ''
@@ -236,22 +235,5 @@ function PageView({ page }: { page: Page }) {
         <Shapes shapes={page.shapes} />
       </g>
     </svg>
-  )
-}
-
-function Shapes({ shapes }: { shapes: Shape[] }) {
-  return (
-    <>
-      {shapes.map((shape) => {
-        if (shape.kind === 'rect')
-          return <rect x={shape.x} y={shape.y} width={shape.width} height={shape.height} rx={shape.radius} fill={shape.fill ?? 'none'} stroke={shape.stroke} stroke-width={shape.lineWidth} />
-        if (shape.kind === 'line')
-          return <line x1={shape.x1} y1={shape.y1} x2={shape.x2} y2={shape.y2} stroke={shape.color} stroke-width={shape.lineWidth} stroke-dasharray={shape.dashed ? '2 1.5' : undefined} />
-        if (shape.kind === 'qr')
-          return <path d={shape.bars.map(([col, row, length]) => `M${shape.x + col * shape.module} ${shape.y + row * shape.module}h${length * shape.module}v${shape.module}h${-length * shape.module}z`).join('')} />
-        if (shape.kind === 'path') return <path d={shape.d} fill={shape.fill} transform={`translate(${shape.x} ${shape.y}) scale(${shape.scale})`} />
-        return <text x={shape.x} y={shape.y} font-size={shape.size} font-family={['', '-jp', '-kr'].map((end) => `karta-${shape.font}${end}`).join()} fill={shape.color} text-anchor={ANCHORS[shape.align]}>{shape.text}</text>
-      })}
-    </>
   )
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { forgetConnection, loadConnection, saveConnection } from './storage'
+import { forgetConnection, loadConnection, loadSynced, MAIN_GAME, saveConnection } from './storage'
 import { checkConnection, sameState, syncGames, type GameStore } from './sync'
 import { message } from './text'
 
@@ -14,6 +14,8 @@ export type SyncStatus = { kind: 'off' | 'waiting' | 'busy' } | { kind: 'saved';
 export function useSync(store: GameStore, changed: unknown[]) {
   const [connection, setConnection] = useState(loadConnection)
   const [status, setStatus] = useState<SyncStatus>({ kind: connection ? 'waiting' : 'off' })
+  // Do końca pierwszego połączenia nie wiadomo, jakie gry są na GitHubie.
+  const [ready, setReady] = useState(() => loadSynced(MAIN_GAME) !== null)
   const running = useRef(false)
   const again = useRef(false)
   const lastRun = useRef(0)
@@ -35,6 +37,7 @@ export function useSync(store: GameStore, changed: unknown[]) {
     try {
       await syncGames(target, store)
       setStatus({ kind: 'saved', at: Date.now() })
+      setReady(true)
     } catch (error) {
       setStatus({ kind: 'error', text: message(error) })
     }
@@ -69,6 +72,7 @@ export function useSync(store: GameStore, changed: unknown[]) {
   return {
     status,
     connected: connection !== null,
+    ready,
     repo: connection?.repo ?? '',
     syncNow: () => void run(),
     async connect(repo: string, token: string) {
@@ -77,6 +81,7 @@ export function useSync(store: GameStore, changed: unknown[]) {
       forgetConnection()
       saveConnection(next)
       setConnection(next)
+      setReady(false)
       await run(next)
     },
     disconnect() {

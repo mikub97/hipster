@@ -189,6 +189,9 @@ function front(card: Card, number: number, x: number, y: number, side: number, {
   ]
 }
 
+/** Przód jednej karty na ekran. Numeru nie ma, bo nadaje go dopiero druk. */
+export const frontOnScreen = (card: Card, side: number) => front(card, 0, 0, 0, side, DEFAULT_SETTINGS).filter((shape) => shape.kind !== 'text')
+
 /** Tył: wykonawca na polu w kolorze dekady, rok na ciemnym pasku przez środek, tytuł na kremowym polu pod nim. */
 function back(card: Card, number: number, x: number, y: number, side: number, settings: PrintSettings, measure: Measure): Shape[] {
   const inset = side * INSET

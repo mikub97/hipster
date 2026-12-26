@@ -4,6 +4,7 @@ import { DeckView } from './DeckView'
 import { gameLink, Games } from './Games'
 import { Icon } from './Icon'
 import { Import } from './Import'
+import { Loading } from './Loading'
 import { Logo } from './Logo'
 import { Menu } from './Menu'
 import { PhoneApp } from './PhoneApp'
@@ -113,7 +114,12 @@ export function App() {
     return () => removeEventListener('storage', onStorage)
   }, [])
 
+  // Gdy pobieranie się nie uda, a w przeglądarce są już jakieś gry, można na nich pracować dalej.
+  const loading = sync.connected && !sync.ready && (sync.status.kind !== 'error' || !hasOwnDeck())
+  useEffect(() => { if (loading) setMenu(false) }, [loading])
+
   const [place, placeStep] = usePlace()
+  if (loading) return <Loading sync={sync} />
   if (!sync.connected && !hasOwnDeck()) return <Visitor sync={sync} />
 
   // Dopóki gra jest jedna, półka tylko by przeszkadzała.
@@ -174,7 +180,7 @@ export function App() {
 
       {notice && <p class="alert page-alert" role="alert">{notice} <button class="link" onClick={() => setNotice('')}>Zamknij</button></p>}
       {!saved && <p class="alert page-alert" role="alert">Przeglądarka nie zapisała ostatnich zmian. Pobierz grę do pliku, żeby ich nie stracić.</p>}
-      {sync.status.kind === 'error' && <p class="alert page-alert" role="alert">{sync.status.text}</p>}
+      {sync.status.kind === 'error' && <p class="alert page-alert" role="alert">{sync.status.text} Zmiany są w tej przeglądarce.</p>}
 
       {!game ? <Games games={games} create={create} />
         : step === 'utwory' ? (

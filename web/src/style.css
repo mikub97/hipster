@@ -222,6 +222,8 @@ dialog h3 + p { margin-top: 8px; }
 .card-dialog { width: min(820px, calc(100vw - 24px)); }
 .card-edit { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 32px; }
 .card-side { display: grid; gap: 18px; align-content: start; justify-items: center; padding: 6px 8px; }
+.card-side .stack { justify-items: center; }
+.front { display: block; width: 100%; }
 .choice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .group, .year-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 14px 0; border-top: 2px solid var(--line); }
 .group > span { flex: 1 1 300px; }
@@ -275,6 +277,10 @@ dialog h3 + p { margin-top: 8px; }
   .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 20px; }
   .card-edit { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .card-side { grid-template-columns: 110px 1fr; align-items: center; justify-items: start; }
+  .card-side .stack { justify-items: start; }
+  /* Kod musi być duży, żeby dało się go zeskanować z ekranu. */
+  .card-side.with-front { grid-template-columns: minmax(0, 260px); justify-content: center; justify-items: center; }
+  .with-front .stack { justify-items: center; }
   .window { padding: 18px; }
   .shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
   .box { padding: 18px; border-radius: 20px; }

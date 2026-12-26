@@ -99,7 +99,7 @@ async function request(connection: Connection, path: string, init: RequestInit =
       headers: { Accept: accept, Authorization: `Bearer ${connection.token}`, 'X-GitHub-Api-Version': '2022-11-28' },
     })
   } catch {
-    throw new Error('Brak połączenia z GitHubem. Zmiany są w tej przeglądarce, zapiszę je później.')
+    throw new Error('Brak połączenia z GitHubem. Sprawdź internet.')
   }
   if (response.status === 401) throw new Error('GitHub nie przyjmuje klucza dostępu. Pewnie wygasł, więc utwórz nowy i połącz ponownie.')
   if (response.status === 403 && init.method) throw new Error('Ten klucz nie pozwala zapisywać. Ustaw w nim uprawnienie Contents: Read and write.')

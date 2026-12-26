@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks'
-import { CardFace } from './CardFace'
+import { CardFace, CardFront } from './CardFace'
 import { isYear, maxYear, MIN_YEAR, trackUrl, type Card } from './deck'
 import { Dialog } from './Dialog'
 import { Icon } from './Icon'
@@ -18,6 +18,7 @@ interface Props {
 
 export function CardDialog({ card, years, showYears, change, remove, onClose }: Props) {
   const [revealed, setRevealed] = useState(false)
+  const [front, setFront] = useState(false)
   const [yearError, setYearError] = useState(false)
   const visible = showYears || revealed || card.year === null
 
@@ -46,9 +47,12 @@ export function CardDialog({ card, years, showYears, change, remove, onClose }: 
   return (
     <Dialog title="Karta" class="card-dialog" onClose={onClose}>
       <div class="card-edit">
-        <div class="card-side">
-          <CardFace card={card} showYear={visible} />
-          <a href={trackUrl(card.id)} target="_blank" rel="noreferrer">Posłuchaj w Spotify</a>
+        <div class={`card-side ${front ? 'with-front' : ''}`}>
+          {front ? <CardFront card={card} /> : <CardFace card={card} showYear={visible} />}
+          <div class="stack tight">
+            <button class="small" onClick={() => setFront(!front)}>{front ? 'Ukryj QR' : 'Pokaż QR'}</button>
+            <a href={trackUrl(card.id)} target="_blank" rel="noreferrer">Posłuchaj w Spotify</a>
+          </div>
         </div>
         <div class="stack">
           {text('title', 'Tytuł')}
