@@ -144,10 +144,13 @@ export function App() {
     put({ ...lastChange.game, shared: game?.shared })
     setUndo(undo.filter((entry) => entry !== lastChange))
   }
-  function create(name: string, cards: Card[] = []) {
+  function add(name: string, cards: Card[]) {
     const id = crypto.randomUUID().slice(0, 8)
     put({ id, name, cards })
-    location.hash = gameLink(id, cards.length ? 'talia' : 'utwory')
+    return id
+  }
+  function create(name: string, cards: Card[] = []) {
+    location.hash = gameLink(add(name, cards), cards.length ? 'talia' : 'utwory')
   }
   function copy(name: string, cards: Card[]) {
     create(live.current.some((game) => game.name === name) ? `${name} (kopia)` : name, cards)
@@ -211,7 +214,7 @@ export function App() {
         ) : !game.cards.length ? (
           <main class="blank"><h1>Najpierw utwory</h1><p class="lead">Ta gra nie ma jeszcze żadnej karty.</p><a class="button primary big" href={gameLink(game.id, 'utwory')}>Dodaj utwory <Icon name="next" /></a></main>
         ) : step === 'talia' ? (
-          <DeckView key={game.id} game={game} rename={rename} years={years} check={check} update={update} sync={sync} setShared={(shared) => { change(game.id, (now) => ({ ...now, shared })); sync.syncNow() }} />
+          <DeckView key={game.id} game={game} rename={rename} years={years} check={check} update={update} addGame={add} sync={sync} setShared={(shared) => { change(game.id, (now) => ({ ...now, shared })); sync.syncNow() }} />
         ) : (
           <Print key={game.id} name={gameName(game)} cards={chosen} deckLink={gameLink(game.id, 'talia')} />
         )}

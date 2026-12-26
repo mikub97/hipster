@@ -17,6 +17,8 @@ interface Props {
 /** Rzeczy potrzebne rzadko: nazwa, kopia w pliku, zapis na GitHubie i usuwanie. */
 export function Menu({ game, rename, remove, clear, sync, onClose }: Props) {
   const chosen = game?.cards.filter((card) => card.selected) ?? []
+  // Bez klucza przełącznika nie widać, a tutejsze zmiany i tak nie dotrą do publicznej gry.
+  const locked = !!game?.shared && sync.canShare
   return (
     <Dialog title={game ? gameName(game) : 'Zapis gier'} onClose={onClose}>
       {game && (
@@ -37,8 +39,9 @@ export function Menu({ game, rename, remove, clear, sync, onClose }: Props) {
       {game && (
         <div class="actions">
           {game.id === MAIN_GAME
-            ? <button class="link danger" disabled={!game.cards.length} onClick={clear}>Usuń wszystkie karty z gry</button>
-            : <button class="link danger" onClick={remove}>Usuń grę</button>}
+            ? <button class="link danger" disabled={locked || !game.cards.length} onClick={clear}>Usuń wszystkie karty z gry</button>
+            : <button class="link danger" disabled={locked} onClick={remove}>Usuń grę</button>}
+          {locked && <span class="hint">Gra jest publiczna, więc najpierw wyłącz „Udostępnij”.</span>}
         </div>
       )}
     </Dialog>

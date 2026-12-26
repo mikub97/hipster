@@ -22,6 +22,8 @@ interface Props {
   years: YearCache
   check: ReturnType<typeof useYearCheck>
   update: UpdateCards
+  /** Dodaje osobną grę i zwraca jej id. */
+  addGame: (name: string, cards: Card[]) => string
   sync: Sync
   setShared: (shared: boolean) => void
 }
@@ -35,7 +37,7 @@ const USUAL_SIZE = 60
 const PAGE = 120
 const number = (text: string) => (Number.parseInt(text, 10) > 0 ? Number.parseInt(text, 10) : undefined)
 
-export function DeckView({ game, rename, years, check, update, sync, setShared }: Props) {
+export function DeckView({ game, rename, years, check, update, addGame, sync, setShared }: Props) {
   // Nie zapamiętuję tych wyborów: po każdym wejściu tytuły i lata są schowane, żeby nikt nie podejrzał ich przypadkiem.
   const [listed, setListed] = useState(false)
   const [showYears, setShowYears] = useState(false)
@@ -110,7 +112,7 @@ export function DeckView({ game, rename, years, check, update, sync, setShared }
 
   return (
     <main class="deck">
-      <Overview game={game} cards={cards} rename={rename} update={update} />
+      <Overview game={game} cards={cards} rename={rename} update={update} addGame={addGame} />
       {sync.canShare && <Share game={game} sync={sync} setShared={setShared} />}
       {aside.length > 0 && (
         <div class="strip">
@@ -157,7 +159,9 @@ export function DeckView({ game, rename, years, check, update, sync, setShared }
                 <div class="actions">
                   {messy > 0 && <button onClick={() => update((list) => list.map(withCleanTitle), 'czyszczenie tytułów')}>Usuń dopiski z tytułów ({messy})</button>}
                   {cleaned > 0 && <button onClick={() => update((list) => list.map((card) => (card.originalTitle === undefined ? card : { ...card, title: card.originalTitle, originalTitle: undefined })), 'przywrócenie tytułów')}>Przywróć oryginalne tytuły ({cleaned})</button>}
-                  <button class="danger" disabled={!shown.length} onClick={() => update((list) => list.filter((card) => !shownIds.has(card.id)), 'usunięcie kart')}>Usuń pokazane ({shown.length})</button>
+                  {game.shared
+                    ? <span class="hint">Gra jest publiczna, więc karty usuwa się z niej tylko pojedynczo.</span>
+                    : <button class="danger" disabled={!shown.length} onClick={() => update((list) => list.filter((card) => !shownIds.has(card.id)), 'usunięcie kart')}>Usuń pokazane ({shown.length})</button>}
                 </div>
               </div>
             </details>
@@ -203,26 +207,30 @@ export function DeckView({ game, rename, years, check, update, sync, setShared }
   )
 }
 
-/** Nazwa gry, liczba kart i zmniejszanie. */
-function Overview({ game, cards, rename, update }: { game: Game; cards: Card[]; rename: (name: string) => void; update: UpdateCards }) {
+/** Nazwa gry, liczba kart i zmniejszanie. Publiczna gra zostaje cała, a mniejsza jest jej osobną kopią. */
+function Overview({ game, cards, rename, update, addGame }: Pick<Props, 'game' | 'rename' | 'update' | 'addGame'> & { cards: Card[] }) {
   const [form, setForm] = useState(loadLimits)
   const [size, setSize] = useState(String(USUAL_SIZE))
   // Opis dotyczy tylko gry w tej wielkości. Po cofnięciu zmniejszenia znika.
-  const [result, setResult] = useState({ size: 0, text: '' })
+  const [result, setResult] = useState<{ size: number; text: string; copy?: { id: string; name: string } }>({ size: 0, text: '' })
   const count = number(size) ?? 0
 
   function shrink() {
     const picked = pickDeck(cards, { count, perDecade: number(form.perDecade), perArtist: number(form.perArtist), perPerson: number(form.perPerson) })
     const keep = new Set(picked.map((card) => card.id))
-    update((list) => list.filter((card) => !card.selected || keep.has(card.id)), 'zmniejszenie gry')
+    let copy
+    if (game.shared) {
+      const name = `${gameName(game)}, ${cardCount(picked.length)}`
+      copy = { name, id: addGame(name, cards.filter((card) => keep.has(card.id))) }
+    } else update((list) => list.filter((card) => !card.selected || keep.has(card.id)), 'zmniejszenie gry')
     const perYear = [...countByYear(picked).values()]
     const [least, most] = [Math.min(...perYear), Math.max(...perYear)]
-    setResult({ size: picked.length, text: [
-      `Usunięte karty: ${cards.length - picked.length}.`,
+    setResult({ copy, size: copy ? cards.length : picked.length, text: [
+      copy ? 'Ta gra się nie zmieniła.' : `Usunięte karty: ${cards.length - picked.length}.`,
       picked.length < count && `W tych limitach mieści się tylko ${cardCount(picked.length)}.`,
-      picked.length > count && `Zostało ${cardCount(picked.length)}, bo tyle jest przypiętych.`,
+      picked.length > count && `Wyszło ${cardCount(picked.length)}, bo tyle jest przypiętych.`,
       perYear.length > 0 && `Różnych lat: ${perYear.length}, na każdy ${least === most ? cardCount(least) : `od ${least} do ${most} kart`}.`,
-      'Jeśli to nie to, kliknij „Cofnij” u góry strony.',
+      !copy && 'Jeśli to nie to, kliknij „Cofnij” u góry strony.',
     ].filter(Boolean).join(' ') })
   }
 
@@ -258,18 +266,23 @@ function Overview({ game, cards, rename, update }: { game: Game; cards: Card[]; 
       </div>
       {cards.length > 1 && (
         <details>
-          <summary>Zmniejsz grę</summary>
+          <summary>{game.shared ? 'Zrób mniejszą kopię' : 'Zmniejsz grę'}</summary>
           <div class="stack">
-            <p class="hint">Zostawię tyle kart, ile wpiszesz, mniej więcej po równo z każdego roku. Resztę usunę.</p>
+            <p class="hint">{game.shared
+              ? 'Ta gra jest publiczna, więc zostanie cała. Powstanie z niej osobna gra z tyloma kartami, ile wpiszesz, mniej więcej po równo z każdego roku.'
+              : 'Zostawię tyle kart, ile wpiszesz, mniej więcej po równo z każdego roku. Resztę usunę.'}</p>
             <div class="fields">
-              <label class="field">Ile kart zostawić<input inputMode="numeric" value={size} maxLength={4} onInput={(event) => setSize(event.currentTarget.value)} /></label>
+              <label class="field">{game.shared ? 'Ile kart w kopii' : 'Ile kart zostawić'}<input inputMode="numeric" value={size} maxLength={4} onInput={(event) => setSize(event.currentTarget.value)} /></label>
               {field('perArtist', 'Najwięcej na wykonawcę')}
               {field('perDecade', 'Najwięcej na dekadę')}
               {field('perPerson', 'Najwięcej na osobę')}
             </div>
             <div class="actions">
-              <button class="primary" disabled={!count || count >= cards.length} onClick={shrink}>{count && count < cards.length ? `Zostaw ${cardCount(count)}` : 'Zmniejsz'}</button>
-              <span role="status">{result.size === cards.length ? result.text : count >= cards.length ? `W grze jest ${cardCount(cards.length)}, więc nie ma czego usuwać.` : ''}</span>
+              <button class="primary" disabled={!count || count >= cards.length} onClick={shrink}>{game.shared ? 'Zrób kopię' : 'Zmniejsz'}{count > 0 && count < cards.length && `: ${cardCount(count)}`}</button>
+              <span role="status">
+                {result.size === cards.length ? <>{result.copy && <>Gotowa: <a href={gameLink(result.copy.id, 'talia')}>{result.copy.name}</a>. </>}{result.text}</>
+                  : count >= cards.length ? `W grze jest ${cardCount(cards.length)}, więc wpisz mniejszą liczbę.` : ''}
+              </span>
             </div>
           </div>
         </details>
