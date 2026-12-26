@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks'
 import { CardFace } from './CardFace'
 import { isYear, maxYear, MIN_YEAR, trackUrl, type Card } from './deck'
 import { Dialog } from './Dialog'
+import { Icon } from './Icon'
 import { splitTags } from './text'
 import { STATUS_NAMES, YearChoice } from './YearChoice'
 import { setYear, yearStatus, type YearCache } from './years'
@@ -79,7 +80,7 @@ export function CardDialog({ card, years, showYears, change, remove, onClose }: 
           <label class="check">
             <input type="checkbox" checked={card.pinned} onChange={() => change((c) => ({ ...c, pinned: !c.pinned, selected: c.selected || !c.pinned }), 'przypięcie')} /> Zostaje w talii przy losowaniu
           </label>
-          <button class="link danger" onClick={remove}>Usuń z gry</button>
+          <button class="small danger" onClick={remove}><Icon name="trash" /> Usuń z gry na stałe</button>
         </div>
       </div>
     </Dialog>

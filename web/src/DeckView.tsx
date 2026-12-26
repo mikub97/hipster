@@ -8,6 +8,7 @@ import { gameLink } from './Games'
 import { Icon } from './Icon'
 import { bestOf, cleanTitle, duplicateGroups, fold, withCleanTitle } from './normalize'
 import { countByYear, pickDeck } from './pick'
+import { useRemoval } from './removal'
 import { resizeDeck } from './resize'
 import { loadLimits, saveLimits } from './storage'
 import { cardCount, plural, splitTags } from './text'
@@ -43,6 +44,7 @@ export function DeckView({ game, cards, years, check, update, showYears, setShow
   const sort = chosenSort === 'year' && !showYears ? 'added' : chosenSort
   const [limit, setLimit] = useState(PAGE)
   const [editing, setEditing] = useState<string | null>(null)
+  const removal = useRemoval(cards, update)
 
   const chosen = cards.filter((card) => card.selected)
   const out = cards.length - chosen.length
@@ -105,7 +107,7 @@ export function DeckView({ game, cards, years, check, update, showYears, setShow
   return (
     <main class="deck">
       <Size cards={cards} chosen={chosen} update={update} printLink={gameLink(game, 'druk')} />
-      <YearStrip game={game} cards={cards} years={years} check={check} update={update} edit={setEditing} />
+      <YearStrip game={game} cards={cards} years={years} check={check} update={update} edit={setEditing} removal={removal} />
       {crowded.length > 0 && (
         <div class="strip">
           <p><strong>{plural(crowded.length, 'piosenka powtarza', 'piosenki powtarzają', 'piosenek powtarza')} się w talii.</strong></p>
@@ -141,7 +143,7 @@ export function DeckView({ game, cards, years, check, update, showYears, setShow
             <button disabled={!shown.some((card) => card.selected)} onClick={() => changeShown((card) => ({ ...card, selected: false }), 'odłożenie kart')}>Odłóż pokazane</button>
             {messy > 0 && <button onClick={() => update((list) => list.map(withCleanTitle), 'czyszczenie tytułów')}>Usuń dopiski z tytułów ({messy})</button>}
             {cleaned > 0 && <button onClick={() => update((list) => list.map((card) => (card.originalTitle === undefined ? card : { ...card, title: card.originalTitle, originalTitle: undefined })), 'przywrócenie tytułów')}>Przywróć oryginalne tytuły ({cleaned})</button>}
-            <button class="danger" disabled={!shown.length} onClick={() => update((list) => list.filter((card) => !shownIds.has(card.id)), 'usunięcie kart')}>Usuń pokazane z gry</button>
+            <button class="danger" disabled={!shown.length} onClick={() => update((list) => list.filter((card) => !shownIds.has(card.id)), 'usunięcie kart')}>Usuń pokazane na stałe</button>
           </div>
           <Chart cards={chosen} showYears={showYears} />
         </div>
@@ -163,6 +165,7 @@ export function DeckView({ game, cards, years, check, update, showYears, setShow
               <button class="toggle" aria-label={`${card.selected ? 'Odłóż' : 'Dodaj do talii'}: ${name}`} title={card.selected ? 'Odłóż' : 'Dodaj do talii'} onClick={() => change(card.id, (c) => ({ ...c, selected: !c.selected }), card.selected ? 'odłożenie karty' : 'dodanie karty')}>
                 <Icon name={card.selected ? 'minus' : 'plus'} />
               </button>
+              <button class="toggle discard" aria-label={`Usuń z gry na stałe: ${name}`} title="Usuń z gry na stałe" onClick={() => removal.remove(card)}><Icon name="trash" /></button>
             </li>
           )
         })}
@@ -170,13 +173,14 @@ export function DeckView({ game, cards, years, check, update, showYears, setShow
       {!shown.length && <p class="nothing">{query || filter !== 'all' ? 'Żadna karta nie pasuje.' : place === 'in' ? 'Talia jest pusta. Wylosuj karty albo dodaj je z odłożonych.' : 'Nie ma odłożonych kart. Wszystkie zebrane utwory są w talii.'}</p>}
       {shown.length > limit && <button class="show-more" onClick={() => setLimit(limit + PAGE)}>Pokaż kolejne ({shown.length - limit})</button>}
 
+      {removal.notice}
       {edited && (
         <CardDialog
           card={edited}
           years={years}
           showYears={showYears}
           change={(edit, label) => change(edited.id, edit, label)}
-          remove={() => { setEditing(null); update((list) => list.filter((card) => card.id !== edited.id), 'usunięcie karty') }}
+          remove={() => { setEditing(null); removal.remove(edited) }}
           onClose={() => setEditing(null)}
         />
       )}

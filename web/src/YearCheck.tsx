@@ -2,7 +2,9 @@ import { useRef, useState } from 'preact/hooks'
 import type { UpdateCards } from './App'
 import type { Card } from './deck'
 import { Dialog } from './Dialog'
+import { Icon } from './Icon'
 import { BATCH, BusyError, findYears, resultKey } from './musicbrainz'
+import type { useRemoval } from './removal'
 import { cardCount, message, plural } from './text'
 import { STATUS_NAMES, YearChoice } from './YearChoice'
 import { acceptYear, confirmYear, isEarlierGuess, isSafeFix, yearStatus, type YearCache } from './years'
@@ -77,8 +79,13 @@ interface Props {
   update: UpdateCards
 }
 
+interface Choosing {
+  edit: (id: string) => void
+  removal: ReturnType<typeof useRemoval>
+}
+
 /** Pasek z najbliższą rzeczą do zrobienia przy latach. Bez zaległości nie ma go wcale. */
-export function YearStrip({ game, cards, years, check, update, edit }: Props & { edit: (id: string) => void }) {
+export function YearStrip({ game, cards, years, check, update, edit, removal }: Props & Choosing) {
   const [choosing, setChoosing] = useState(false)
   const { progress, error } = check
   const waiting = uncheckedCards(cards, years).length
@@ -112,12 +119,12 @@ export function YearStrip({ game, cards, years, check, update, edit }: Props & {
     <>
       {strip}
       {error && <p class="alert" role="alert">{error}</p>}
-      {choosing && <YearsDialog cards={cards} years={years} update={update} edit={edit} onClose={() => setChoosing(false)} />}
+      {choosing && <YearsDialog cards={cards} years={years} update={update} edit={edit} removal={removal} onClose={() => setChoosing(false)} />}
     </>
   )
 }
 
-function YearsDialog({ cards, years, update, edit, onClose }: Pick<Props, 'cards' | 'years' | 'update'> & { edit: (id: string) => void; onClose: () => void }) {
+function YearsDialog({ cards, years, update, edit, removal, onClose }: Pick<Props, 'cards' | 'years' | 'update'> & Choosing & { onClose: () => void }) {
   const [revealed, setRevealed] = useState<ReadonlySet<string>>(new Set())
   const open = cards.filter((card) => !card.yearChecked && yearStatus(card, years).kind !== 'unchecked')
 
@@ -153,14 +160,18 @@ function YearsDialog({ cards, years, update, edit, onClose }: Pick<Props, 'cards
             {open.map((card) => (
               <li key={card.id}>
                 <span class="song"><strong>{card.title || card.id}</strong><span>{card.artist}</span></span>
-                {card.year === null ? <button class="small" onClick={() => edit(card.id)}>Wpisz rok</button>
-                  : revealed.has(card.id) ? <YearChoice card={card} years={years} choose={(change) => update((list) => list.map((c) => (c.id === card.id ? change(c) : c)), 'wybór roku')} />
-                    : <span class="choice"><span class="hint">{STATUS_NAMES[yearStatus(card, years).kind]}</span><button class="small" onClick={() => setRevealed(new Set([...revealed, card.id]))}>Pokaż</button></span>}
+                <span class="decide">
+                  {card.year === null ? <button class="small" onClick={() => edit(card.id)}>Wpisz rok</button>
+                    : revealed.has(card.id) ? <YearChoice card={card} years={years} choose={(change) => update((list) => list.map((c) => (c.id === card.id ? change(c) : c)), 'wybór roku')} />
+                      : <span class="choice"><span class="hint">{STATUS_NAMES[yearStatus(card, years).kind]}</span><button class="small" onClick={() => setRevealed(new Set([...revealed, card.id]))}>Pokaż</button></span>}
+                  <button class="round danger" aria-label={`Usuń z gry na stałe: ${card.title || card.id}`} title="Usuń z gry na stałe" onClick={() => removal.remove(card)}><Icon name="trash" /></button>
+                </span>
               </li>
             ))}
           </ul>
         </>
       )}
+      {removal.notice}
     </Dialog>
   )
 }

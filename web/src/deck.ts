@@ -38,10 +38,11 @@ export interface Track {
 }
 
 export interface Skipped {
-  reason: 'podcast' | 'plik lokalny' | 'bez ID' | 'zły link' | 'nie znaleziono'
+  reason: 'podcast' | 'plik lokalny' | 'bez ID' | 'zły link' | 'nie znaleziono' | typeof REMOVED
   what: string
 }
 
+export const REMOVED = 'usunięty na stałe'
 export const MIN_YEAR = 1900
 export const maxYear = () => new Date().getFullYear() + 1
 export const isTrackId = (id: unknown): id is string => typeof id === 'string' && /^[A-Za-z0-9]{22}$/.test(id)
@@ -54,6 +55,15 @@ export const decadeOf = (year: number) => Math.floor(year / 10) * 10
 export function yearOf(date: string | null | undefined): number | null {
   const year = Number(/^\s*(\d{4})(?!\d)/.exec(date ?? '')?.[1])
   return isYear(year) ? year : null
+}
+
+/** Oddziela utwory, które ktoś usunął z gry, żeby nie wróciły razem z resztą playlisty. */
+export function withoutRemoved(tracks: Track[], removed: string[] = []): { tracks: Track[]; skipped: Skipped[] } {
+  const gone = new Set(removed)
+  return {
+    tracks: tracks.filter((track) => !gone.has(track.id)),
+    skipped: tracks.filter((track) => gone.has(track.id)).map((track) => ({ reason: REMOVED, what: [track.artist, track.title].filter(Boolean).join(', ') || track.id })),
+  }
 }
 
 export function addTracks(cards: Card[], tracks: Track[], person: string) {

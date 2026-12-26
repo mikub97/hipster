@@ -9,7 +9,7 @@ import { Menu } from './Menu'
 import { PhoneApp } from './PhoneApp'
 import { Print } from './Print'
 import { finishLogin, isLoggedIn } from './spotify'
-import { DECK_KEY, forgetSynced, gameName, GAMES_KEY, hasOwnDeck, loadDeleted, loadGames, loadSynced, loadYears, MAIN_GAME, removeGame, saveDeleted, saveGame, saveSynced, saveYears, takePlace, type Game } from './storage'
+import { DECK_KEY, forgetSynced, gameName, GAMES_KEY, hasOwnDeck, loadDeleted, loadGames, loadSynced, loadYears, MAIN_GAME, removeGame, saveDeleted, saveGame, saveSynced, saveYears, takePlace, withCards, type Deck, type Game } from './storage'
 import type { GameStore } from './sync'
 import { useSync } from './SyncPanel'
 import { message } from './text'
@@ -80,11 +80,11 @@ export function App() {
   const store = useMemo<GameStore>(() => ({
     ids: () => live.current.map((game) => game.id),
     read(id) {
-      const game = live.current.find((other) => other.id === id) ?? loadSynced(id) ?? { name: '', cards: [] }
-      return { name: game.name, cards: game.cards, years: id === MAIN_GAME ? liveYears.current : {} }
+      const game: Deck = live.current.find((other) => other.id === id) ?? loadSynced(id) ?? { name: '', cards: [] }
+      return { name: game.name, cards: game.cards, removed: game.removed, years: id === MAIN_GAME ? liveYears.current : {} }
     },
-    apply(id, { name, cards, years }) {
-      put({ id, name, cards })
+    apply(id, { name, cards, years, removed }) {
+      put({ id, name, cards, removed })
       if (id === MAIN_GAME) changeYears(() => years)
       // Cofnięcie do stanu sprzed połączenia skasowałoby zmiany z drugiego urządzenia.
       setUndo((stack) => stack.filter(({ game }) => game.id !== id))
@@ -150,7 +150,7 @@ export function App() {
 
   const chosen = game?.cards.filter((card) => card.selected) ?? []
   const done = { utwory: !!game?.cards.length, talia: chosen.length > 0 && chosen.every((card) => card.yearChecked), druk: false }
-  const update: UpdateCards = (edit, undoLabel) => game && change(game.id, (now) => ({ ...now, cards: edit(now.cards) }), undoLabel)
+  const update: UpdateCards = (edit, undoLabel) => game && change(game.id, (now) => withCards(now, edit(now.cards)), undoLabel)
 
   return (
     <div class={`scene ${game ? SCENES[step] : 'sun'}`}>
@@ -184,6 +184,7 @@ export function App() {
             loggedIn={loggedIn}
             setLoggedIn={setLoggedIn}
             cards={game.cards}
+            removed={game.removed}
             deckLink={gameLink(game.id, 'talia')}
           />
         ) : !game.cards.length ? (

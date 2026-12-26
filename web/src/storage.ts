@@ -6,6 +6,15 @@ import type { YearCache } from './years'
 export interface Deck {
   name: string
   cards: Card[]
+  /** Id kart usuniętych na stałe. Bez nich ta sama playlista dodałaby je znowu. */
+  removed?: string[]
+}
+
+/** Podmienia karty i zapamiętuje te, które przy tym zniknęły. */
+export function withCards<T extends Deck>(deck: T, cards: Card[]): T {
+  const left = new Set(cards.map((card) => card.id))
+  const removed = [...new Set([...(deck.removed ?? []), ...deck.cards.map((card) => card.id)])].filter((id) => !left.has(id))
+  return { ...deck, cards, removed: removed.length ? removed : undefined }
 }
 
 /** Gra to osobna edycja z własną listą kart, np. „Hipster Hip Hop”. */
@@ -50,9 +59,9 @@ const otherGames = () => read<string[]>(GAMES_KEY, []).filter((id) => isGameId(i
 export const loadGames = (): Game[] =>
   [MAIN_GAME, ...new Set(otherGames())].map((id) => ({ ...read<Deck>(keyOf(DECK_KEY, id), { name: '', cards: [] }), id }))
 
-export function saveGame({ id, name, cards }: Game): boolean {
+export function saveGame({ id, name, cards, removed }: Game): boolean {
   const known = otherGames()
-  return write(keyOf(DECK_KEY, id), { name, cards }) && (id === MAIN_GAME || known.includes(id) || write(GAMES_KEY, [...known, id]))
+  return write(keyOf(DECK_KEY, id), { name, cards, removed }) && (id === MAIN_GAME || known.includes(id) || write(GAMES_KEY, [...known, id]))
 }
 
 export function removeGame(id: string) {

@@ -10,6 +10,8 @@ export interface SharedState {
   name: string
   cards: Card[]
   years: YearCache
+  /** Id kart usuniętych na stałe. Nie ma go, gdy nikt nic nie usunął. */
+  removed?: string[]
 }
 
 export interface Connection {
@@ -30,9 +32,10 @@ const FIELDS: (keyof Card)[][] = [['artist'], ['title', 'originalTitle'], ['year
 const sameFields = (a: Card, b: Card, fields: (keyof Card)[]) => fields.every((field) => JSON.stringify(a[field]) === JSON.stringify(b[field]))
 const sameCard = (a: Card, b: Card) => FIELDS.every((fields) => sameFields(a, b, fields))
 const ids = (state: SharedState) => state.cards.map((card) => card.id).join()
+const removedIds = (state: SharedState) => [...(state.removed ?? [])].sort().join()
 
 export function sameState(a: SharedState, b: SharedState): boolean {
-  if (a.name !== b.name || ids(a) !== ids(b) || !a.cards.every((card, index) => sameCard(card, b.cards[index]))) return false
+  if (a.name !== b.name || ids(a) !== ids(b) || removedIds(a) !== removedIds(b) || !a.cards.every((card, index) => sameCard(card, b.cards[index]))) return false
   const keys = Object.keys(a.years)
   return keys.length === Object.keys(b.years).length && keys.every((key) => {
     const [x, y] = [a.years[key], b.years[key]]
@@ -76,8 +79,12 @@ export function merge(base: SharedState | null, local: SharedState, remote: Shar
       if (!old || !sameCard(left, old)) cards.push(left)
     }
   }
+  // Lista usuniętych łączy się tak samo jak karty. Karta, która wróciła, już na niej nie jest.
+  const kept = new Set(cards.map((card) => card.id))
+  const [wasGone, goneHere, goneThere] = [base, local, remote].map((state) => new Set(state?.removed))
+  const removed = [...new Set([...goneThere, ...goneHere])].filter((id) => !kept.has(id) && ((goneHere.has(id) && goneThere.has(id)) || !wasGone.has(id)))
   const localName = base ? local.name !== base.name : !remote.name
-  return { name: localName ? local.name : remote.name, cards, years: { ...remote.years, ...local.years } }
+  return { name: localName ? local.name : remote.name, cards, years: { ...remote.years, ...local.years }, removed: removed.length ? removed : undefined }
 }
 
 class Conflict extends Error {}
@@ -126,7 +133,7 @@ async function pull(connection: Connection, file: string): Promise<{ state: Shar
     throw new Error(`Plik ${file} na GitHubie jest uszkodzony. Przywróć jego poprzednią wersję z historii repozytorium.`)
   }
   if (data?.version !== VERSION || !Array.isArray(data.cards)) throw new Error('Dane na GitHubie zapisała nowsza wersja strony. Odśwież stronę.')
-  return { sha, state: { name: String(data.name ?? ''), cards: data.cards.filter((card: Card) => isTrackId(card?.id)), years: data.years ?? {} } }
+  return { sha, state: { name: String(data.name ?? ''), cards: data.cards.filter((card: Card) => isTrackId(card?.id)), years: data.years ?? {}, removed: Array.isArray(data.removed) ? data.removed.filter(isTrackId) : undefined } }
 }
 
 async function push(connection: Connection, file: string, state: SharedState, sha?: string): Promise<void> {

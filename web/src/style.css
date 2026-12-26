@@ -176,6 +176,8 @@ progress { width: 100%; height: 12px; accent-color: currentColor; }
   .toggle { opacity: 0; }
   .cards li:hover .toggle, .cards li:focus-within .toggle, .off .toggle { opacity: 1; }
 }
+/* Po lewej, żeby nie sąsiadował z przyciskiem „Odłóż” karty poniżej. */
+.discard { top: auto; right: auto; left: -10px; bottom: -12px; background: var(--bg) !important; color: var(--danger); box-shadow: inset 0 0 0 2px var(--line); }
 .flag { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); padding: 1px 12px; border-radius: 14px; background: var(--red); color: var(--night); font-size: .95rem; white-space: nowrap; }
 .pinned { position: absolute; left: -8px; top: -8px; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: var(--red); color: var(--night); border: 3px solid var(--bg); }
 .pinned .icon { width: 18px; height: 18px; }
@@ -227,7 +229,10 @@ dialog h3 + p { margin-top: 8px; }
 .group, .year-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 14px 0; border-top: 2px solid var(--line); }
 .group > span { flex: 1 1 300px; }
 .song { display: grid; min-width: 0; overflow-wrap: anywhere; flex: 1 1 220px; }
+.decide { display: flex; align-items: center; gap: 6px; margin-left: auto; }
 .filter-note { font-weight: 600; }
+.toast { position: fixed; z-index: 4; left: 50%; bottom: 20px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); display: flex; align-items: center; gap: 16px; padding: 10px 10px 10px 22px; border-radius: 34px; background: var(--night); color: var(--paper); box-shadow: 0 0 0 3px var(--sun); }
+.toast span { overflow-wrap: anywhere; }
 
 /* Wykres */
 .chart { display: grid; gap: 6px; max-width: 760px; }
@@ -279,6 +284,7 @@ dialog h3 + p { margin-top: 8px; }
   .counter h1 { font-size: min(3.2rem, calc((100vw - 2 * var(--edge) - 124px) / (var(--digits) * .66 + 2.95))); }
   .toggle { width: 38px; min-height: 38px; right: -8px; top: -8px; }
   .toggle::after { content: ''; position: absolute; inset: -6px; }
+  .discard { top: auto; right: auto; left: -8px; bottom: -14px; }
   .size-main > *, .size .big { flex: 1 0 100%; }
   .bar input { max-width: none; }
   .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 20px; }
@@ -293,6 +299,7 @@ dialog h3 + p { margin-top: 8px; }
   /* Przejście dalej jest zawsze pod kciukiem. */
   .to-print { position: fixed; z-index: 3; left: var(--edge); right: var(--edge); bottom: calc(14px + env(safe-area-inset-bottom)); max-width: none; box-shadow: 0 0 0 6px var(--bg); }
   .scene > .deck { padding-bottom: 112px; }
+  .deck > .toast { bottom: calc(84px + env(safe-area-inset-bottom)); }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 @media (max-width: 350px) {

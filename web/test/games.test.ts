@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Card } from '../src/deck'
+import { REMOVED, withoutRemoved, type Card } from '../src/deck'
 import { resizeDeck } from '../src/resize'
-import { forgetConnection, forgetSynced, hasOwnDeck, loadDeleted, loadGames, loadSynced, loadYears, MAIN_GAME, removeGame, saveDeleted, saveGame, saveSynced, saveYears, type Game } from '../src/storage'
+import { forgetConnection, forgetSynced, hasOwnDeck, loadDeleted, loadGames, loadSynced, loadYears, MAIN_GAME, removeGame, saveDeleted, saveGame, saveSynced, saveYears, withCards, type Deck, type Game } from '../src/storage'
 import { syncGames, type GameStore } from '../src/sync'
 
 const id = (n: number) => String(n).padStart(22, 'A')
@@ -23,11 +23,11 @@ function browser(initial: Record<string, unknown> = {}) {
   const store: GameStore = {
     ids: () => loadGames().map((game) => game.id),
     read(id) {
-      const { name, cards } = loadGames().find((game) => game.id === id) ?? loadSynced(id) ?? { name: '', cards: [] }
-      return { name, cards, years: id === MAIN_GAME ? loadYears() : {} }
+      const { name, cards, removed }: Deck = loadGames().find((game) => game.id === id) ?? loadSynced(id) ?? { name: '', cards: [] }
+      return { name, cards, removed, years: id === MAIN_GAME ? loadYears() : {} }
     },
-    apply(id, { name, cards, years }) {
-      saveGame({ id, name, cards })
+    apply(id, { name, cards, years, removed }) {
+      saveGame({ id, name, cards, removed })
       if (id === MAIN_GAME) saveYears(years)
     },
     drop: removeGame,
@@ -199,6 +199,77 @@ describe('wiele gier', () => {
     phone.run(forgetConnection)
     expect(Object.keys(phone.data).filter((key) => key.includes('synced') || key.includes('github'))).toEqual([])
     expect(phone.run(loadGames)).toEqual([main, hipHop])
+  })
+})
+
+describe('karty usunięte na stałe', () => {
+  const start: Game = { id: MAIN_GAME, name: '', cards: [card(1), card(2), card(3)] }
+  const without = (game: Game, n: number) => withCards(game, game.cards.filter((c) => c.id !== id(n)))
+  const track = (n: number) => ({ id: id(n), artist: `W${n}`, title: `T${n}`, year: 2000 })
+
+  it('nie wracają przy imporcie, a zostają pokazane jako pominięte', () => {
+    const { tracks, skipped } = withoutRemoved([track(1), track(2), track(9)], without(start, 2).removed)
+    expect(tracks.map((t) => t.id)).toEqual([id(1), id(9)])
+    expect(skipped).toEqual([{ reason: REMOVED, what: 'W2, T2' }])
+  })
+
+  it('zapamiętują się przy usunięciu i zapominają, gdy karta wróci', () => {
+    const smaller = without(without(start, 2), 1)
+    expect(smaller.removed).toEqual([id(2), id(1)])
+    const back = withCards(smaller, [...smaller.cards, card(2)])
+    expect(back.removed).toEqual([id(1)])
+    expect(withCards(back, start.cards)).toEqual(start)
+    // Odłożenie karty to nie usunięcie.
+    expect(withCards(start, start.cards.map((c) => ({ ...c, selected: false }))).removed).toBeUndefined()
+  })
+
+  it('znikają też na drugim urządzeniu i tam też nie wracają przy imporcie', async () => {
+    const server = fakeGitHub()
+    const [phone, laptop] = [browser(), browser()]
+    phone.run(() => saveGame(start))
+    await phone.sync()
+    await laptop.sync()
+    phone.run(() => saveGame(without(start, 2)))
+    laptop.run(() => saveGame(without(start, 3)))
+    await phone.sync()
+    await laptop.sync()
+    await phone.sync()
+    for (const device of [phone, laptop]) {
+      expect(device.game(MAIN_GAME)!.cards.map((c) => c.id)).toEqual([id(1)])
+      expect([...device.game(MAIN_GAME)!.removed!].sort()).toEqual([id(2), id(3)])
+    }
+    expect(server.read('hipster.json').removed).toHaveLength(2)
+    const writes = server.log.length
+    await laptop.sync()
+    await phone.sync()
+    expect(server.log).toHaveLength(writes)
+  })
+
+  it('przywrócone na jednym urządzeniu wracają na drugim', async () => {
+    fakeGitHub()
+    const [phone, laptop] = [browser(), browser()]
+    phone.run(() => saveGame(without(start, 2)))
+    await phone.sync()
+    await laptop.sync()
+    laptop.run(() => saveGame(withCards(laptop.game(MAIN_GAME)!, start.cards)))
+    await laptop.sync()
+    await phone.sync()
+    expect(phone.game(MAIN_GAME)).toEqual(start)
+  })
+
+  it('zmienione w tym czasie na drugim urządzeniu zostają w grze', async () => {
+    fakeGitHub()
+    const [phone, laptop] = [browser(), browser()]
+    phone.run(() => saveGame(start))
+    await phone.sync()
+    await laptop.sync()
+    phone.run(() => saveGame(without(start, 2)))
+    laptop.run(() => saveGame({ ...start, cards: [card(1), card(2, { year: 1999, yearChecked: true }), card(3)] }))
+    await phone.sync()
+    await laptop.sync()
+    await phone.sync()
+    expect(phone.game(MAIN_GAME)!.cards.find((c) => c.id === id(2))?.year).toBe(1999)
+    expect(phone.game(MAIN_GAME)!.removed).toBeUndefined()
   })
 })
 

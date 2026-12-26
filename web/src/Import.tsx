@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks'
 import type { UpdateCards } from './App'
 import { parseExportify } from './csv'
-import { addTracks, mergeDeck, parseDeck, type Card, type Skipped, type Track } from './deck'
+import { addTracks, mergeDeck, parseDeck, REMOVED, withoutRemoved, type Card, type Skipped, type Track } from './deck'
 import { Head } from './Head'
 import { Icon } from './Icon'
 import { parseLinks } from './links'
@@ -15,6 +15,8 @@ interface Props {
   loggedIn: boolean
   setLoggedIn: (value: boolean) => void
   cards: Card[]
+  /** Id kart usuniętych z gry na stałe. */
+  removed?: string[]
   deckLink: string
 }
 
@@ -26,7 +28,7 @@ interface Report {
 
 type Source = 'spotify' | 'links' | 'file'
 
-export function Import({ update, onDeckName, loggedIn, setLoggedIn, cards, deckLink }: Props) {
+export function Import({ update, onDeckName, loggedIn, setLoggedIn, cards, removed, deckLink }: Props) {
   const [source, setSource] = useState<Source>('spotify')
   const [person, setPerson] = useState('')
   const [playlists, setPlaylists] = useState<Playlist[] | null>(null)
@@ -60,6 +62,13 @@ export function Import({ update, onDeckName, loggedIn, setLoggedIn, cards, deckL
     return summary
   }
 
+  /** Pomija karty usunięte na stałe. Wklejony link je przywraca, bo to już świadomy wybór. */
+  function addNew(tracks: Track[], result: Report): string {
+    const wanted = withoutRemoved(tracks, removed)
+    result.skipped.push(...wanted.skipped)
+    return add(wanted.tracks)
+  }
+
   const loadPlaylists = () => run('Pobieram listę playlist…', async () => { setPlaylists(await myPlaylists()); return '' })
   useEffect(() => {
     if (loggedIn && !playlists) void loadPlaylists()
@@ -78,7 +87,7 @@ export function Import({ update, onDeckName, loggedIn, setLoggedIn, cards, deckL
       }
     }
     setChosen(new Set())
-    return add(tracks)
+    return addNew(tracks, result)
   })
 
   const importLinks = () => run('Pobieram utwory…', async (result) => {
@@ -107,7 +116,7 @@ export function Import({ update, onDeckName, loggedIn, setLoggedIn, cards, deckL
   const readCsv = (text: string, result: Report) => {
     const { tracks, skipped } = parseExportify(text)
     result.skipped.push(...skipped)
-    return add(tracks)
+    return addNew(tracks, result)
   }
 
   const readDeck = (text: string, result: Report) => {
@@ -233,6 +242,7 @@ function SkippedList({ skipped }: { skipped: Skipped[] }) {
   return (
     <details>
       <summary>Pominięto {plural(skipped.length, 'pozycję', 'pozycje', 'pozycji')} ({groups.map(([reason, items]) => `${reason}: ${items.length}`).join(', ')})</summary>
+      {skipped.some((item) => item.reason === REMOVED) && <p>Utwór usunięty na stałe wróci, gdy wkleisz jego link.</p>}
       <ul>{groups.flatMap(([reason, items]) => items.map((item) => <li>{item.what} <span class="hint">{reason}</span></li>))}</ul>
     </details>
   )
