@@ -13,13 +13,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import kotlinx.coroutines.delay
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.exp
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sin
@@ -41,7 +49,7 @@ fun HipsterScene(playing: Boolean, modifier: Modifier = Modifier) {
         }
         var last = withFrameNanos { it }
         while (true) withFrameNanos { now ->
-            motion.step(playing, ((now - last) / 1e9f).coerceIn(0f, 0.05f))
+            motion.step(if (playing) Act.PLAY else Act.DRINK, seconds(last, now))
             last = now
             frame++
         }
@@ -49,9 +57,51 @@ fun HipsterScene(playing: Boolean, modifier: Modifier = Modifier) {
 
     Canvas(modifier) {
         frame
-        drawScene(art, motion)
+        onStage(SCENE) { drawHipster(art, motion) }
     }
 }
+
+/** Logo ekranu startowego. Hipster na zmianę pije kawę i puszcza płytę, a pomiędzy nimi logo stoi i niczego nie przerysowuje. */
+@Composable
+fun LiveLogo(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val art = rememberArt()
+    val text = rememberLayer(R.drawable.hipster_logo_text, -124f, 467f)
+    val motion = remember { Motion() }
+    var frame by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(Unit) {
+        if (context.animationsOff()) return@LaunchedEffect
+        delay(FIRST_REST_MS)
+        var act = Act.DRINK
+        while (true) {
+            var left = if (act == Act.DRINK) SIP_SECONDS else PLAY_SECONDS
+            var last = withFrameNanos { it }
+            while (left > 0 || !motion.still) withFrameNanos { now ->
+                val dt = seconds(last, now)
+                motion.step(if (left > 0) act else Act.REST, dt)
+                // Łyk liczy się dopiero od chwili, gdy widać filiżankę.
+                if (act == Act.PLAY || motion.sip > 0) left -= dt
+                last = now
+                frame++
+            }
+            act = if (act == Act.DRINK) Act.PLAY else Act.DRINK
+            delay(REST_MS)
+        }
+    }
+
+    Canvas(modifier.semantics { contentDescription = "Hipster by Wajs"; role = Role.Image }) {
+        frame
+        onStage(LOGO) {
+            // Płyta i spodek wysuwają się w dół i pchają przed sobą napis.
+            moved(y = HIDDEN_DEPTH * max(motion.disc.x, motion.saucer.x).coerceAtLeast(0f)) { draw(text) }
+            drawHipster(art, motion)
+        }
+    }
+}
+
+/** Czas między klatkami. Po przerwie, np. zgaszonym ekranie, ruch rusza od miejsca, w którym stanął. */
+private fun seconds(from: Long, to: Long) = ((to - from) / 1e9f).coerceIn(0f, 0.05f)
 
 /** Ustawienie telefonu „Usuń animacje”. */
 private fun Context.animationsOff() = Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
@@ -59,23 +109,35 @@ private fun Context.animationsOff() = Settings.Global.getFloat(contentResolver, 
 // Współrzędne są takie jak w branding/animacja/kawa.svg. Środek płyty i głowy to (256, 270).
 private const val CENTER_X = 256f
 private const val CENTER_Y = 270f
-private const val VIEW_LEFT = -100f
-private const val VIEW_TOP = -86f
-private const val VIEW_SIZE = 712f
+private val SCENE = Rect(-100f, -86f, 612f, 626f)
+
+/** Logo stoi na środku, a wokół niego jest miejsce na płytę i zsunięty napis. */
+private val LOGO = Rect(-120f, -154f, 632f, 1126f)
 
 /** Schowana płyta i spodek są wielkości brody, więc zza niej nie wystają. */
 private const val HIDDEN_SCALE = 170f / 332f
 
+/** O tyle płyta i spodek wystają spod brody, gdy się wysuną. */
+private const val HIDDEN_DEPTH = 332f - 170f
+
 /** Jeden łyk kawy trwa tyle sekund. */
 private const val SIP_SECONDS = 5.6f
 
+/** Tyle gra płyta na ekranie startowym i tyle trwają tam przerwy. */
+private const val PLAY_SECONDS = 6f
+private const val FIRST_REST_MS = 1000L
+private const val REST_MS = 2500L
+
 /** 33 i 1/3 obrotu na minutę. */
 private const val DEGREES_PER_SECOND = 200f
+
+internal enum class Act { REST, DRINK, PLAY }
 
 internal class Motion {
     class Spring {
         var x = 0f
         private var speed = 0f
+        val hidden get() = abs(x) < 0.004f && abs(speed) < 0.05f
 
         fun step(out: Boolean, dt: Float) {
             speed += (((if (out) 1f else 0f) - x) * 110f - speed * 14f) * dt
@@ -101,15 +163,20 @@ internal class Motion {
     var sip = 0f
         private set
 
-    fun step(playing: Boolean, dt: Float) {
+    /** W spoczynku wszystko się schowało i zatrzymało, więc kolejna klatka byłaby taka sama. */
+    val still get() = disc.hidden && sticker.hidden && saucer.hidden && cup.hidden && speed < 1f
+
+    fun step(act: Act, dt: Float) {
+        val playing = act == Act.PLAY
+        val drinking = act == Act.DRINK
         speed += ((if (playing) DEGREES_PER_SECOND else 0f) - speed) * (1 - exp(-dt / 0.45f))
         angle = (angle + speed * dt) % 360f
         // Dwa uderzenia: najpierw płyta, zaraz po niej naklejka, a głowa robi jej miejsce. Chowają się w odwrotnej kolejności.
         disc.step(if (playing) saucer.x < 0.35f else sticker.x > 0.5f, dt)
         sticker.step(playing && disc.x > 0.7f, dt)
-        // Spodek rusza, gdy płyta prawie schowa się za głową.
-        saucer.step(!playing && disc.x < 0.35f, dt)
-        cup.step(!playing && saucer.x > 0.6f, dt)
+        // Spodek rusza, gdy płyta prawie schowa się za głową, a przed odpoczynkiem czeka na filiżankę.
+        saucer.step(if (act == Act.REST) cup.x > 0.5f else drinking && disc.x < 0.35f, dt)
+        cup.step(drinking && saucer.x > 0.6f, dt)
         time += dt
         sip = if (cup.x < 0.05f) 0f else (sip + dt) % SIP_SECONDS
     }
@@ -150,7 +217,10 @@ private object Sip {
     val steam = Track(floatArrayOf(0.95f, 1.4f, 3.7f, 4.3f), floatArrayOf(1f, 0f, 0f, 1f))
 }
 
-/** Część rysunku i miejsce jej lewego górnego rogu. */
+/**
+ * Część rysunku i miejsce jej lewego górnego rogu. Każdy plik ma wokół kształtu 4 jednostki pustego marginesu:
+ * przy zmniejszaniu bitmapy zbyt wąski margines zostawia na brzegach linie grubości włosa.
+ */
 private class Layer(val painter: Painter, val x: Float, val y: Float)
 
 private class Art(
@@ -160,29 +230,28 @@ private class Art(
 )
 
 @Composable
-private fun rememberArt(): Art {
-    @Composable
-    fun layer(@DrawableRes id: Int, x: Float, y: Float): Layer {
-        val painter = painterResource(id)
-        return remember(painter) { Layer(painter, x, y) }
-    }
-    return Art(
-        saucer = layer(R.drawable.hipster_saucer, -77f, -63f),
-        vinyl = layer(R.drawable.hipster_vinyl, -77f, -63f),
-        grooves = layer(R.drawable.hipster_grooves, -66.4f, -52.4f),
-        label = layer(R.drawable.hipster_label, 48.7f, 62.7f),
-        outline = layer(R.drawable.hipster_outline, 59f, 3.5f),
-        beard = layer(R.drawable.hipster_beard, 85f, 99f),
-        mouth = layer(R.drawable.hipster_mouth, 205f, 261f),
-        // Filiżanka i para liczą się od środka krawędzi filiżanki.
-        cup = layer(R.drawable.hipster_cup, -101f, -36f),
-        steam = layer(R.drawable.hipster_steam, -10f, -86f),
-        moustache = layer(R.drawable.hipster_moustache, 102.8f, 216.9f),
-        glasses = layer(R.drawable.hipster_glasses, 143f, 133f),
-        fog = layer(R.drawable.hipster_fog, 159f, 149f),
-        hat = layer(R.drawable.hipster_hat, 73f, 17.5f),
-    )
+private fun rememberLayer(@DrawableRes id: Int, x: Float, y: Float): Layer {
+    val painter = painterResource(id)
+    return remember(painter) { Layer(painter, x, y) }
 }
+
+@Composable
+private fun rememberArt() = Art(
+    saucer = rememberLayer(R.drawable.hipster_saucer, -80f, -66f),
+    vinyl = rememberLayer(R.drawable.hipster_vinyl, -80f, -66f),
+    grooves = rememberLayer(R.drawable.hipster_grooves, -69.4f, -55.4f),
+    label = rememberLayer(R.drawable.hipster_label, 45.7f, 59.7f),
+    outline = rememberLayer(R.drawable.hipster_outline, 56f, 0.5f),
+    beard = rememberLayer(R.drawable.hipster_beard, 82f, 96f),
+    mouth = rememberLayer(R.drawable.hipster_mouth, 202f, 258f),
+    // Filiżanka i para liczą się od środka krawędzi filiżanki.
+    cup = rememberLayer(R.drawable.hipster_cup, -104f, -39f),
+    steam = rememberLayer(R.drawable.hipster_steam, -13f, -89f),
+    moustache = rememberLayer(R.drawable.hipster_moustache, 99.8f, 213.9f),
+    glasses = rememberLayer(R.drawable.hipster_glasses, 140f, 130f),
+    fog = rememberLayer(R.drawable.hipster_fog, 156f, 146f),
+    hat = rememberLayer(R.drawable.hipster_hat, 70f, 14.5f),
+)
 
 /**
  * Rysuje we współrzędnych sceny, a [unit] to ich wielkość w pikselach. Piksele liczę tutaj, zamiast powiększać
@@ -209,12 +278,11 @@ private class Stage(private val scope: DrawScope, private val unit: Float) {
     }
 }
 
-private fun DrawScope.drawScene(art: Art, motion: Motion) {
-    val unit = size.minDimension / VIEW_SIZE
+/** Mieści [view] na środku płótna. */
+private fun DrawScope.onStage(view: Rect, content: Stage.() -> Unit) {
+    val unit = min(size.width / view.width, size.height / view.height)
     val stage = Stage(this, unit)
-    val left = (size.width / unit - VIEW_SIZE) / 2 - VIEW_LEFT
-    val top = (size.height / unit - VIEW_SIZE) / 2 - VIEW_TOP
-    stage.moved(left, top) { stage.drawHipster(art, motion) }
+    stage.moved(size.width / unit / 2 - view.center.x, size.height / unit / 2 - view.center.y) { stage.content() }
 }
 
 private fun Stage.drawHipster(art: Art, motion: Motion) {
@@ -225,12 +293,15 @@ private fun Stage.drawHipster(art: Art, motion: Motion) {
     val sway = 2.2f * wave(motion.time / 1.8f) * motion.speed / DEGREES_PER_SECOND + Sip.head.at(sip) * drinking
     fun grown(spring: Motion.Spring) = HIDDEN_SCALE + (1 - HIDDEN_SCALE) * spring.x.coerceAtLeast(0f)
 
-    moved(scaleX = grown(motion.saucer)) { draw(art.saucer) }
-    moved(scaleX = grown(motion.disc)) {
-        draw(art.vinyl)
-        moved(degrees = motion.angle) { draw(art.grooves) }
+    // Schowanych nie rysuję, bo ich brzeg przebijałby spod brody.
+    if (!motion.saucer.hidden) moved(scaleX = grown(motion.saucer)) { draw(art.saucer) }
+    if (!motion.disc.hidden) {
+        moved(scaleX = grown(motion.disc)) {
+            draw(art.vinyl)
+            moved(degrees = motion.angle) { draw(art.grooves) }
+        }
+        moved(degrees = motion.angle, scaleX = 0.5f + 0.5f * sticker) { draw(art.label) }
     }
-    moved(degrees = motion.angle, scaleX = 0.5f + 0.5f * sticker) { draw(art.label) }
 
     moved(y = 40f * sticker, scaleX = 1 - 0.48f * sticker, pivotY = 230f) {
         moved(degrees = sway) {

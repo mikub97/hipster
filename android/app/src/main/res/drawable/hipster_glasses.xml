@@ -1,21 +1,21 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="226.0dp"
-    android:height="102.0dp"
-    android:viewportWidth="226.0"
-    android:viewportHeight="102.0">
+    android:width="232.0dp"
+    android:height="108.0dp"
+    android:viewportWidth="232.0"
+    android:viewportHeight="108.0">
     <path
         android:fillColor="#FF1D1633"
-        android:pathData="M1 51C1 23.4 23.4 1 51 1C78.6 1 101 23.4 101 51C101 78.6 78.6 101 51 101C23.4 101 1 78.6 1 51Z" />
+        android:pathData="M4 54C4 26.4 26.4 4 54 4C81.6 4 104 26.4 104 54C104 81.6 81.6 104 54 104C26.4 104 4 81.6 4 54Z" />
     <path
         android:fillColor="#FFFFF6E0"
-        android:pathData="M17 51C17 32.2 32.2 17 51 17C69.8 17 85 32.2 85 51C85 69.8 69.8 85 51 85C32.2 85 17 69.8 17 51Z" />
+        android:pathData="M20 54C20 35.2 35.2 20 54 20C72.8 20 88 35.2 88 54C88 72.8 72.8 88 54 88C35.2 88 20 72.8 20 54Z" />
     <path
         android:fillColor="#FF1D1633"
-        android:pathData="M125 51C125 23.4 147.4 1 175 1C202.6 1 225 23.4 225 51C225 78.6 202.6 101 175 101C147.4 101 125 78.6 125 51ZM15 47H87V55H70.6C68.7 64.1 60.7 71 51 71C41.3 71 33.3 64.1 31.4 55H15V47Z" />
+        android:pathData="M128 54C128 26.4 150.4 4 178 4C205.6 4 228 26.4 228 54C228 81.6 205.6 104 178 104C150.4 104 128 81.6 128 54ZM18 50H90V58H73.6C71.7 67.1 63.7 74 54 74C44.3 74 36.3 67.1 34.4 58H18V50Z" />
     <path
         android:fillColor="#FFFFF6E0"
-        android:pathData="M141 51C141 32.2 156.2 17 175 17C193.8 17 209 32.2 209 51C209 69.8 193.8 85 175 85C156.2 85 141 69.8 141 51Z" />
+        android:pathData="M144 54C144 35.2 159.2 20 178 20C196.8 20 212 35.2 212 54C212 72.8 196.8 88 178 88C159.2 88 144 72.8 144 54Z" />
     <path
         android:fillColor="#FF1D1633"
-        android:pathData="M139 47H211V55H194.6C192.7 64.1 184.7 71 175 71C165.3 71 157.3 64.1 155.4 55H139V47ZM86.6 39.6Q113 18 139.4 39.6L130.6 50.4Q113 36 95.4 50.4L86.6 39.6Z" />
+        android:pathData="M142 50H214V58H197.6C195.7 67.1 187.7 74 178 74C168.3 74 160.3 67.1 158.4 58H142V50ZM89.6 42.6Q116 21 142.4 42.6L133.6 53.4Q116 39 98.4 53.4L89.6 42.6Z" />
 </vector>

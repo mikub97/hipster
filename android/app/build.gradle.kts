@@ -32,8 +32,13 @@ android {
         applicationId = "app.hipster"
         minSdk = 28
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = 2
+        versionName = "1.0"
+
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // Procesory prawdziwych telefonów. Bez wersji na emulator APK jest o połowę mniejszy.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
 
         buildConfigField("String", "SPOTIFY_CLIENT_ID", "\"$spotifyClientId\"")
         buildConfigField("String", "SPOTIFY_REDIRECT_URI", "\"$spotifyRedirectUri\"")
@@ -57,6 +62,9 @@ android {
         release { signingConfig = signingConfigs.getByName("hipster") }
     }
 
+    // Próba na telefonie sprawdza dokładnie tę wersję, którą dostają gracze.
+    testBuildType = providers.gradleProperty("testBuildType").getOrElse("debug")
+
     buildFeatures {
         compose = true
         buildConfig = true
@@ -73,4 +81,14 @@ dependencies {
     implementation(platform("androidx.compose:compose-bom:2026.09.00"))
     implementation("androidx.compose.material3:material3")
     implementation("androidx.activity:activity-compose:1.13.1")
+
+    implementation("androidx.camera:camera-camera2:1.7.0")
+    implementation("androidx.camera:camera-view:1.7.0")
+    implementation("androidx.camera:camera-mlkit-vision:1.7.0")
+    // Wersja z modelem w środku apki, więc czyta kody bez internetu.
+    implementation("com.google.mlkit:barcode-scanning:17.3.0")
+
+    testImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test:runner:1.7.0")
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
 }
