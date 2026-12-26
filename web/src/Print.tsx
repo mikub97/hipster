@@ -3,6 +3,8 @@ import type { Card } from './deck'
 import { download } from './download'
 import boldUrl from './fonts/FiraSans-ExtraBold.ttf?url'
 import mediumUrl from './fonts/FiraSans-Medium.ttf?url'
+// Bez no-inline tak mały plik trafiłby do kodu jako data:, a tego nie przepuszcza polityka bezpieczeństwa strony.
+import displayUrl from './fonts/Fraunces-digits.ttf?no-inline'
 import { CARD_SIZES, gridFor, layoutCards, layoutTestSheet, PAPERS, printOrder, type Mode, type Page, type PrintSettings } from './layout'
 import type { Fonts } from './pdf'
 import { loadPrint, savePrint } from './storage'
@@ -34,8 +36,8 @@ async function loadTools() {
     if (!response.ok) throw new Error('Nie udało się pobrać fontu do druku. Odśwież stronę.')
     return response.arrayBuffer()
   }
-  const [pdf, medium, bold] = await Promise.all([import('./pdf'), font(mediumUrl), font(boldUrl)])
-  const fonts: Fonts = { medium, bold }
+  const [pdf, medium, bold, display] = await Promise.all([import('./pdf'), font(mediumUrl), font(boldUrl), font(displayUrl)])
+  const fonts: Fonts = { medium, bold, display }
   for (const [name, data] of Object.entries(fonts)) document.fonts.add(await new FontFace(`karta-${name}`, data).load())
   return { ...pdf.textTools(fonts), render: (pages: Page[], title: string, mode: Mode) => pdf.renderPdf(pages, fonts, title, mode) }
 }
@@ -177,6 +179,7 @@ function PageView({ page }: { page: Page }) {
             return <line x1={shape.x1} y1={shape.y1} x2={shape.x2} y2={shape.y2} stroke={shape.color} stroke-width={shape.lineWidth} stroke-dasharray={shape.dashed ? '2 1.5' : undefined} />
           if (shape.kind === 'qr')
             return <path d={shape.bars.map(([col, row, length]) => `M${shape.x + col * shape.module} ${shape.y + row * shape.module}h${length * shape.module}v${shape.module}h${-length * shape.module}z`).join('')} />
+          if (shape.kind === 'path') return <path d={shape.d} fill={shape.fill} transform={`translate(${shape.x} ${shape.y}) scale(${shape.scale})`} />
           return <text x={shape.x} y={shape.y} font-size={shape.size} font-family={`karta-${shape.font}`} fill={shape.color} text-anchor={ANCHORS[shape.align]}>{shape.text}</text>
         })}
       </g>

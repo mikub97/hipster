@@ -9,7 +9,7 @@ import { CARD_SIZES, DEFAULT_SETTINGS, decadeColor, fitText, gridFor, layoutCard
 import { renderPdf, textTools } from '../src/pdf'
 
 const font = (name: string) => new Uint8Array(readFileSync(new URL(`../src/fonts/${name}.ttf`, import.meta.url))).buffer
-const fonts = { medium: font('FiraSans-Medium'), bold: font('FiraSans-ExtraBold') }
+const fonts = { medium: font('FiraSans-Medium'), bold: font('FiraSans-ExtraBold'), display: font('Fraunces-digits') }
 const { measure, missing } = textTools(fonts)
 
 const id = (n: number) => `${n}`.padStart(4, '0') + 'QwErTyUiOpAsDfGhJk'
@@ -111,8 +111,10 @@ describe('zawartość kart', () => {
     const cards = printOrder(deck(24))
     const pages = await render(make(cards, { ...DEFAULT_SETTINGS, showPerson: true }))
     expect(pages.filter((_, i) => i % 2 === 0).flatMap((p) => p.texts.map((t) => t.text))).toEqual(cards.map((_, i) => `${i + 1}`))
-    for (const shape of layoutCards(cards, DEFAULT_SETTINGS, measure).filter((p) => p.side === 'front').flatMap((p) => p.shapes))
-      if (shape.kind !== 'qr') expect(shape).toHaveProperty('color', shape.kind === 'text' ? '#777777' : '#999999')
+    // Każda karta wydrukowana osobno ma ten sam przód. Różnią się tylko pola kodu.
+    const fronts = cards.map((card) => layoutCards([card], { ...DEFAULT_SETTINGS, showPerson: true }, measure)[0].shapes.map((shape) => (shape.kind === 'qr' ? { ...shape, bars: [] } : shape)))
+    for (const front of fronts) expect(front).toEqual(fronts[0])
+    expect(fronts[0].filter((shape) => shape.kind === 'text').map((shape) => shape.text)).toEqual(['1'])
     expect(cards.map((c) => c.year)).not.toEqual(cards.map((c) => c.year).sort())
     expect(printOrder([...cards].reverse())).toEqual(cards)
     expect(pages[1].texts.map((t) => t.text)).toEqual(expect.arrayContaining(['Ola', '1', '12']))
@@ -128,6 +130,17 @@ describe('zawartość kart', () => {
       expect(code.x - grid.left).toBeGreaterThanOrEqual(4 * code.module - 1e-9)
       const number = page.shapes.find((shape) => shape.kind === 'text')!
       expect(number.y - number.size * 0.7 - (code.y + size * code.module)).toBeGreaterThanOrEqual(4 * code.module - 1e-9)
+      // Białe pole sięga 4 pola poza kod z każdej strony, a wąsy na nie nie wchodzą.
+      const margin = page.shapes.find((shape) => shape.kind === 'rect' && shape.fill === '#ffffff') as Extract<(typeof page.shapes)[number], { kind: 'rect' }>
+      for (const space of [code.x - margin.x, code.y - margin.y, margin.x + margin.width - code.x - size * code.module, margin.y + margin.height - code.y - size * code.module])
+        expect(space).toBeGreaterThanOrEqual(4 * code.module - 1e-9)
+      const over = page.shapes.slice(page.shapes.indexOf(margin) + 1).filter((shape) => shape.kind !== 'qr' && shape.kind !== 'text' && shape.kind !== 'line')
+      expect(over.map((shape) => shape.kind)).toEqual(['path'])
+      for (const { y, scale, d } of page.shapes.filter((shape) => shape.kind === 'path')) {
+        const ys = [...d.matchAll(/-?[\d.]+ (-?[\d.]+)/g)].map((match) => y + Number(match[1]) * scale)
+        // Punkty sterujące krzywych wystają trochę poza sam kształt, stąd 0,5 mm.
+        expect(Math.min(...ys)).toBeGreaterThanOrEqual(margin.y + margin.height - 0.5)
+      }
     }
   })
 

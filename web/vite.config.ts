@@ -23,6 +23,8 @@ export default defineConfig({
   // Na GitHub Pages strona leży w podkatalogu o nazwie repozytorium. Podaje go workflow.
   base: `${process.env.BASE_PATH ?? ''}/`,
   plugins: [preact(), securityPolicy],
+  // Małe pliki też zostają plikami. Wklejone jako adresy data: blokowałaby polityka powyżej.
+  build: { assetsInlineLimit: 0 },
   server: {
     // Spotify nie przyjmuje adresu "localhost", tylko 127.0.0.1.
     host: '127.0.0.1',

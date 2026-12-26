@@ -64,6 +64,13 @@ export function renderPdf(pages: Page[], fonts: Fonts, title: string, mode: Mode
         doc.setFillColor('#000000')
         for (const [col, row, length] of shape.bars) doc.rect(shape.x + col * shape.module, shape.y + row * shape.module, length * shape.module, shape.module, null)
         doc.fill()
+      } else if (shape.kind === 'path') {
+        // W PDF oś Y idzie w górę, więc skala Y jest ujemna. Stan jest osobny, żeby nie przesunąć następnych kształtów.
+        const scale = shape.scale * PT
+        doc.setFillColor(shape.fill)
+        write(`q ${scale.toFixed(6)} 0 0 ${(-scale).toFixed(6)} ${(shape.x * PT).toFixed(4)} ${((page.height - shape.y) * PT).toFixed(4)} cm`)
+        for (const [, command, numbers] of shape.d.matchAll(/([MLCZ])([^MLCZ]*)/g)) write(`${numbers} ${{ M: 'm', L: 'l', C: 'c', Z: 'h' }[command]}`)
+        write('f Q')
       } else {
         doc.setFont(FAMILY, shape.font).setFontSize(shape.size * PT).setTextColor(shape.color)
         doc.text(shape.text, shape.x, shape.y, { align: shape.align })

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { Chart } from './Chart'
 import { serializeDeck, type Card } from './deck'
 import { Import } from './Import'
+import { Logo } from './Logo'
 import { Picker } from './Picker'
 import { download } from './download'
 import { Print } from './Print'
@@ -89,7 +90,7 @@ export function App() {
   return (
     <>
       <header>
-        <h1>Hipster</h1>
+        <h1><Logo /></h1>
         <input
           class="deck-name"
           value={deck.name}

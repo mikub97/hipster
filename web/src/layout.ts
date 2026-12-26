@@ -5,7 +5,8 @@ import { decadeOf, trackUrl, type Card } from './deck'
 // Z tej samej listy kształtów powstaje PDF i podgląd.
 
 export type Mode = 'long' | 'short' | 'single'
-export type FontName = 'medium' | 'bold'
+/** display ma tylko cyfry i znak zapytania: służy do roku. */
+export type FontName = 'medium' | 'bold' | 'display'
 
 export interface PrintSettings {
   paper: keyof typeof PAPERS
@@ -31,6 +32,8 @@ export type Shape =
   | { kind: 'line'; x1: number; y1: number; x2: number; y2: number; color: string; lineWidth: number; dashed?: boolean }
   /** Ciemne pola kodu QR jako poziome paski: kolumna, wiersz, długość. */
   | { kind: 'qr'; x: number; y: number; module: number; bars: [number, number, number][] }
+  /** Kształt z logo. d ma tylko bezwzględne M, L, C i Z, a x i y to miejsce jego punktu (0, 0). */
+  | { kind: 'path'; x: number; y: number; scale: number; d: string; fill: string }
   /** y to linia bazowa, size to wysokość fontu w mm. */
   | { kind: 'text'; x: number; y: number; text: string; size: number; font: FontName; color: string; align: 'left' | 'center' | 'right' }
 
@@ -49,19 +52,26 @@ export interface Page {
 export type Measure = (text: string, font: FontName) => number
 
 const INK = '#1d1633'
-const GREY = '#777777'
+const SUN = '#ffc21a'
+const RED = '#f0452b'
+const PAPER = '#fff6e0'
+/** Wąsy z branding/svg/znak.svg. Punkt (0, 0) to środek ich górnej krawędzi. */
+const MOUSTACHE = 'M0 24.1C18 -5.9 58 -7.9 88 18.1C108 36.1 130 32.1 134 4.1C156 32.1 142 82.1 96 86.1C56 89.1 22 76.1 0 52.1C-22 76.1 -56 89.1 -96 86.1C-142 82.1 -156 32.1 -134 4.1C-130 32.1 -108 36.1 -88 18.1C-58 -7.9 -18 -5.9 0 24.1Z'
+/** Biały brzeg karty i zaokrąglenie kolorowego pola, jako część boku karty. */
+const INSET = 0.05
+const RADIUS = 0.13
 /** Drukarki zwykle nie zadrukowują samego brzegu kartki. */
 const MIN_MARGIN = 5
 const MIN_QR = 30
 const QUIET = 4
 const LINE_HEIGHT = 1.15
-/** Wysokość cyfr w foncie Fira Sans. */
-const DIGIT_HEIGHT = 0.689
+/** Wysokość cyfr w foncie display. */
+const DIGIT_HEIGHT = 0.716
 
 const DECADE_COLORS: [number, string][] = [
-  [1950, '#f2a7a0'], [1960, '#ffb066'], [1970, '#ffd24a'], [1980, '#c3dc62'], [1990, '#76d3aa'], [2000, '#79cbea'], [2010, '#b3b0f4'], [2020, '#f2a6d6'],
+  [1950, '#ff9b85'], [1960, '#ffa850'], [1970, '#ffc21a'], [1980, '#d3d05c'], [1990, '#86cfae'], [2000, '#84c6e6'], [2010, '#b9a9f0'], [2020, '#f5a3c7'],
 ]
-export const decadeColor = (year: number) => DECADE_COLORS.findLast(([decade]) => decadeOf(year) >= decade)?.[1] ?? '#d3cbbe'
+export const decadeColor = (year: number) => DECADE_COLORS.findLast(([decade]) => decadeOf(year) >= decade)?.[1] ?? '#e6d3a8'
 
 export interface Grid {
   width: number
@@ -142,8 +152,13 @@ export function fitText(text: string, width: number, height: number, maxSize: nu
   }
 }
 
-function front(card: Card, number: number, x: number, y: number, side: number): Shape[] {
-  // Biały margines dodaję sam, bo tło karty jest białe.
+/** Wypełnione pole albo, przy oszczędzaniu tuszu, sam jego obrys. */
+const panel = (box: { x: number; y: number; width: number; height: number; radius: number }, color: string, side: number, saveInk: boolean): Shape =>
+  ({ kind: 'rect', ...box, ...(saveInk ? { stroke: color, lineWidth: side * 0.014 } : { fill: color }) })
+
+/** Przód jest taki sam na każdej karcie: kod na musztardowym polu i wąsy z logo pod nim. */
+function front(card: Card, number: number, x: number, y: number, side: number, { saveInk }: PrintSettings): Shape[] {
+  // Biały margines dodaję sam, bo to on jest białym polem pod kodem.
   const { size, data } = encode(trackUrl(card.id), { ecc: 'M', border: 0 })
   const module = Math.max((MIN_QR + 0.5) / size, (side * 0.75) / (size + 2 * QUIET))
   const bars: [number, number, number][] = []
@@ -156,50 +171,71 @@ function front(card: Card, number: number, x: number, y: number, side: number): 
       start = end
     }
   })
-  const inset = (side - size * module) / 2
+  const field = (size + 2 * QUIET) * module
+  const left = x + (side - field) / 2
+  const top = y + (side - field) / 2
   return [
-    { kind: 'qr', x: x + inset, y: y + inset, module, bars },
-    { kind: 'text', x: x + side / 2, y: y + side * 0.965, text: String(number), size: side * 0.038, font: 'medium', color: GREY, align: 'center' },
+    panel({ x: x + side * INSET, y: y + side * INSET, width: side * (1 - 2 * INSET), height: side * (1 - 2 * INSET), radius: side * RADIUS }, SUN, side, saveInk),
+    { kind: 'rect', x: left, y: top, width: field, height: field, radius: side * 0.02, fill: '#ffffff' },
+    { kind: 'path', x: x + side / 2, y: top + field + side * 0.005, scale: side * 0.0007, d: MOUSTACHE, fill: INK },
+    { kind: 'qr', x: left + QUIET * module, y: top + QUIET * module, module, bars },
+    { kind: 'text', x: left + field - side * 0.02, y: top + field + side * 0.048, text: String(number), size: side * 0.04, font: 'medium', color: INK, align: 'right' },
   ]
 }
 
+/** Tył: wykonawca na polu w kolorze dekady, rok na ciemnym pasku przez środek, tytuł na kremowym polu pod nim. */
 function back(card: Card, number: number, x: number, y: number, side: number, settings: PrintSettings, measure: Measure): Shape[] {
-  const inset = side * 0.05
+  const inset = side * INSET
   const padding = side * 0.06
   const width = side - 2 * (inset + padding)
   const middle = x + side / 2
   const year = String(card.year ?? '????')
-  const color = decadeColor(card.year ?? 0)
+  const { saveInk } = settings
 
-  const yearSize = Math.min(side * 0.3, width / measure(year, 'bold'))
-  const yearTop = y + (side - yearSize * DIGIT_HEIGHT) / 2
-  const yearBottom = yearTop + yearSize * DIGIT_HEIGHT
-  const gap = side * 0.045
+  const barHeight = side * 0.27
+  const barTop = y + (side - barHeight) / 2
+  const barBottom = barTop + barHeight
+  const band = side * 0.022
+  const yearSize = Math.min(side * 0.28, (side * 0.74) / measure(year, 'display'))
+  const gap = side * 0.03
   const footer = side * 0.04
 
   const artistTop = y + inset + padding
-  const artist = fitText(card.artist, width, yearTop - gap - artistTop, side * 0.088, 'bold', measure)
+  const artistBottom = barTop - band - gap
+  const artist = fitText(card.artist, width, artistBottom - artistTop, side * 0.088, 'bold', measure)
   const titleBottom = y + side - inset - padding - footer
-  const title = fitText(card.title, width, titleBottom - yearBottom - gap, side * 0.088, 'medium', measure)
+  const title = fitText(card.title, width, titleBottom - barBottom - gap, side * 0.088, 'medium', measure)
 
-  // Wykonawca opiera się o rok od góry, tytuł od dołu.
-  const lines = (block: { lines: string[]; size: number }, top: number, font: FontName): Shape[] =>
-    block.lines.map((text, index) => ({
-      kind: 'text', x: middle, y: top + block.size * (0.93 + index * LINE_HEIGHT), text, size: block.size, font, color: INK, align: 'center',
+  const lines = (block: { lines: string[]; size: number }, top: number, bottom: number, font: FontName): Shape[] => {
+    const start = (top + bottom - block.lines.length * block.size * LINE_HEIGHT) / 2
+    return block.lines.map((text, index) => ({
+      kind: 'text', x: middle, y: start + block.size * (0.93 + index * LINE_HEIGHT), text, size: block.size, font, color: INK, align: 'center',
     }))
+  }
 
-  const shapes: Shape[] = [
-    {
-      kind: 'rect', x: x + inset, y: y + inset, width: side - 2 * inset, height: side - 2 * inset, radius: side * 0.05,
-      ...(settings.saveInk ? { stroke: color, lineWidth: side * 0.014 } : { fill: color }),
-    },
-    ...lines(artist, yearTop - gap - artist.lines.length * artist.size * LINE_HEIGHT, 'bold'),
-    { kind: 'text', x: middle, y: yearBottom, text: year, size: yearSize, font: 'bold', color: INK, align: 'center' },
-    ...lines(title, yearBottom + gap, 'medium'),
-  ]
-  const footerY = y + side - inset - padding * 0.7
-  const small = side * 0.038
-  shapes.push({ kind: 'text', x: x + side - inset - padding, y: footerY, text: String(number), size: small, font: 'medium', color: INK, align: 'right' })
+  // Pasek zasłania miejsce, w którym stykają się oba pola.
+  const half = { x: x + inset, width: side - 2 * inset, radius: side * RADIUS }
+  const top = y + inset
+  const bottom = y + side - inset
+  const bar = { x: x + side * 0.03, y: barTop, width: side * 0.94, height: barHeight, radius: barHeight / 2 }
+  const shapes: Shape[] = saveInk
+    ? [
+        panel({ ...half, y: top, height: bottom - top }, decadeColor(card.year ?? 0), side, true),
+        { kind: 'rect', ...bar, fill: '#ffffff', stroke: INK, lineWidth: side * 0.008 },
+      ]
+    : [
+        { kind: 'rect', ...half, y: y + side / 2, height: bottom - y - side / 2, fill: PAPER },
+        { kind: 'rect', ...half, y: top, height: y + side / 2 + side * 0.05 - top, fill: decadeColor(card.year ?? 0) },
+        { kind: 'rect', x: x + inset, y: barTop - band, width: side - 2 * inset, height: barHeight / 2, radius: 0, fill: RED },
+        { kind: 'rect', ...bar, fill: INK },
+      ]
+  shapes.push(
+    ...lines(artist, artistTop, artistBottom, 'bold'),
+    { kind: 'text', x: middle, y: y + (side + yearSize * DIGIT_HEIGHT) / 2, text: year, size: yearSize, font: 'display', color: saveInk ? INK : PAPER, align: 'center' },
+    ...lines(title, barBottom + gap, titleBottom, 'medium'),
+  )
+  const footerY = bottom - padding * 0.7
+  shapes.push({ kind: 'text', x: x + side - inset - padding, y: footerY, text: String(number), size: side * 0.038, font: 'medium', color: INK, align: 'right' })
   if (settings.showPerson && card.addedBy) {
     const size = Math.min(side * 0.045, (width * 0.82) / measure(card.addedBy, 'medium'))
     shapes.push({ kind: 'text', x: x + inset + padding, y: footerY, text: card.addedBy, size, font: 'medium', color: INK, align: 'left' })
@@ -233,7 +269,7 @@ export function layoutCards(cards: Card[], settings: PrintSettings, measure: Mea
       return { card, number: start + index + 1, x: grid.left + col * grid.cellWidth, y, mirroredX: grid.left + (grid.cols - 1 - col) * grid.cellWidth }
     })
     const page = { width: grid.width, height: grid.height, offsetX: 0, offsetY: 0, rotated: false }
-    const fronts = cells.flatMap(({ card, number, x, y }) => front(card, number, x, y, side))
+    const fronts = cells.flatMap(({ card, number, x, y }) => front(card, number, x, y, side, settings))
     const lines = cutLines(cells, grid.cellWidth, side)
 
     if (mode === 'single') {
