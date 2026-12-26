@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks'
 import type { UpdateCards } from './App'
 import type { Card } from './deck'
 
-/** Usuwanie karty na stałe. Zamiast pytać o zgodę, przez chwilę pokazuje, co zniknęło, i pozwala to przywrócić. */
+/** Usuwanie karty. Zamiast pytać o zgodę, przez chwilę pokazuje, co zniknęło, i pozwala to przywrócić. */
 export function useRemoval(cards: Card[], update: UpdateCards) {
   const [last, setLast] = useState<{ card: Card; index: number } | null>(null)
   useEffect(() => {
@@ -24,7 +24,7 @@ export function useRemoval(cards: Card[], update: UpdateCards) {
   const gone = last && !cards.some(({ id }) => id === last.card.id)
   const notice = gone && (
     <div class="toast" role="status">
-      <span>Usunięto na stałe: <strong>{last.card.title || last.card.id}</strong></span>
+      <span>Usunięto: <strong>{last.card.title || last.card.id}</strong></span>
       <button class="small" onClick={() => restore(last)}>Przywróć</button>
     </div>
   )

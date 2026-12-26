@@ -1,66 +1,49 @@
 import { useState } from 'preact/hooks'
-import { decadeOf, type Card } from './deck'
+import type { Card } from './deck'
 import { countByYear } from './pick'
 import { cardCount } from './text'
 
-export function Chart({ cards, showYears }: { cards: Card[]; showYears: boolean }) {
-  const [yearly, setByYear] = useState(false)
-  const byYear = yearly && showYears
+/** Liczba kart na każdy rok. Nie mówi, która karta jest z którego roku, więc widać ją także przy ukrytych latach. */
+export function Chart({ cards }: { cards: Card[] }) {
   const [active, setActive] = useState<number | null>(null)
+  const counts = countByYear(cards)
+  if (!counts.size) return null
 
-  const perYear = countByYear(cards)
-  const missing = cards.filter((card) => card.year === null).length
-  if (!perYear.size) return missing ? <p class="hint">Żadna karta w talii nie ma roku.</p> : null
-
-  const step = byYear ? 1 : 10
-  const counts = new Map<number, number>()
-  for (const [year, count] of perYear) {
-    const key = byYear ? year : decadeOf(year)
-    counts.set(key, (counts.get(key) ?? 0) + count)
-  }
   const first = Math.min(...counts.keys())
   const last = Math.max(...counts.keys())
-  const bars = Array.from({ length: (last - first) / step + 1 }, (_, i) => first + i * step)
+  const years = Array.from({ length: last - first + 1 }, (_, i) => first + i)
+  const [fullestYear, fullest] = [...counts].reduce((best, entry) => (entry[1] > best[1] ? entry : best))
   // Najmniejsza skala to 3 karty, żeby pojedyncze karty nie wypełniały wykresu.
-  const top = Math.max(3, ...counts.values())
-  const name = (key: number) => (byYear ? `${key}` : `lata ${key}–${key + 9}`)
-  const [fullestYear, fullest] = [...perYear].reduce((best, entry) => (entry[1] > best[1] ? entry : best))
+  const top = Math.max(3, fullest)
   // Podpisy osi co tyle lat, żeby zmieściły się na telefonie.
-  const every = byYear ? (bars.length > 40 ? 10 : bars.length > 12 ? 5 : 1) : 10
+  const every = years.length > 40 ? 10 : years.length > 12 ? 5 : 1
 
   return (
     <figure class="chart">
-      <figcaption>
-        <span>Karty {byYear ? 'na rok' : 'na dekadę'}</span>
-        {showYears && <span class="switch">
-          <button aria-pressed={!byYear} onClick={() => { setByYear(false); setActive(null) }}>Dekady</button>
-          <button aria-pressed={byYear} onClick={() => { setByYear(true); setActive(null) }}>Lata</button>
-        </span>}
-      </figcaption>
+      <figcaption>Ile kart jest z każdego roku</figcaption>
       <div
-        class={byYear ? 'bars years' : 'bars'}
+        class="bars"
         role="img"
-        aria-label={[...counts].sort((a, b) => a[0] - b[0]).map(([key, count]) => `${name(key)}: ${count}`).join(', ')}
+        aria-label={[...counts].sort((a, b) => a[0] - b[0]).map(([year, count]) => `${year}: ${count}`).join(', ')}
         onPointerLeave={() => setActive(null)}
       >
-        {bars.map((key) => {
-          const count = counts.get(key) ?? 0
+        {years.map((year) => {
+          const count = counts.get(year) ?? 0
           return (
-            <div class="column" onPointerEnter={() => setActive(key)} onPointerDown={() => setActive(key)}>
+            <div class="column" onPointerEnter={() => setActive(year)} onPointerDown={() => setActive(year)}>
               <div class="plot">
-                {!byYear && <span class="bar-value">{count || ''}</span>}
-                <div class={active === key ? 'fill active' : 'fill'} style={{ height: `${(count / top) * 100}%` }} />
+                {year === fullestYear && <span class="bar-value">{count}</span>}
+                <div class={active === year ? 'fill active' : 'fill'} style={{ height: `${(count / top) * 100}%` }} />
               </div>
-              <span class="tick">{key % every === 0 ? (key) : ''}</span>
+              <span class="tick">{year % every === 0 ? year : ''}</span>
             </div>
           )
         })}
       </div>
       <p class="chart-note">
         {active !== null
-          ? `${name(active)}: ${cardCount(counts.get(active) ?? 0)}`
-          : `Najwięcej z jednego roku: ${fullest}${showYears ? ` (${fullestYear})` : ''}. Różnych lat: ${perYear.size}.`}
-        {missing > 0 && ` Bez roku: ${missing}.`}
+          ? `${active}: ${cardCount(counts.get(active) ?? 0)}`
+          : `Najwięcej z jednego roku: ${cardCount(fullest)} (${fullestYear}). Różnych lat: ${counts.size}.`}
       </p>
     </figure>
   )

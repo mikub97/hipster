@@ -2,7 +2,7 @@ import type { Card } from './deck'
 import { acceptYear, confirmYear, yearStatus, type YearCache } from './years'
 
 export const STATUS_NAMES = { checked: 'sprawdzony', unchecked: 'niesprawdzony', unknown: 'nie ma go w MusicBrainz', same: 'niepewny', different: 'dwa możliwe lata' }
-const SOURCE_NAMES = { spotify: 'Spotify', musicbrainz: 'MusicBrainz', manual: 'z talii' }
+const SOURCE_NAMES = { spotify: 'Spotify', musicbrainz: 'MusicBrainz', manual: 'z gry' }
 
 /** Lata do wyboru albo do potwierdzenia. Pokazuje odpowiedź, więc tylko na wyraźne życzenie. */
 export function YearChoice({ card, years, choose }: { card: Card; years: YearCache; choose: (edit: (card: Card) => Card) => void }) {

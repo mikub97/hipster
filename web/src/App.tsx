@@ -21,7 +21,7 @@ import type { YearCache } from './years'
 export type UpdateCards = (change: (cards: Card[]) => Card[], undoLabel?: string) => void
 
 const UNDO_LIMIT = 50
-const STEPS = { utwory: 'Utwory', talia: 'Talia', druk: 'Druk' }
+const STEPS = { utwory: 'Dodaj utwory', talia: 'Karty', druk: 'Druk' }
 type Step = keyof typeof STEPS
 const SCENES = { utwory: 'sun', talia: 'paper', druk: 'ink' }
 
@@ -44,8 +44,6 @@ export function App() {
   const [notice, setNotice] = useState('')
   const [saved, setSaved] = useState(true)
   const [menu, setMenu] = useState(false)
-  // Nie zapamiętuję tego wyboru: po każdym otwarciu strony lata są ukryte.
-  const [showYears, setShowYears] = useState(false)
   // Najświeższy stan, także dla zmian, które kończą się po następnym renderowaniu.
   const live = useRef(games)
   const liveYears = useRef(years)
@@ -122,12 +120,12 @@ export function App() {
   const game = games.find(({ id }) => id === (place || (games.length === 1 ? MAIN_GAME : '')))
   const step: Step = placeStep in STEPS ? (placeStep as Step) : game?.cards.length ? 'talia' : 'utwory'
 
+  // „Cofnij” jest tylko tam, gdzie edytuje się karty, i dotyczy tylko otwartej gry.
+  const lastChange = step === 'talia' ? undo.findLast((entry) => entry.game.id === game?.id) : undefined
   function undoLast() {
-    const last = undo.at(-1)
-    if (!last) return
-    put(last.game)
-    setUndo(undo.slice(0, -1))
-    if (last.game.id !== game?.id) location.hash = gameLink(last.game.id)
+    if (!lastChange) return
+    put(lastChange.game)
+    setUndo(undo.filter((entry) => entry !== lastChange))
   }
   function create(name: string) {
     const id = crypto.randomUUID().slice(0, 8)
@@ -146,10 +144,13 @@ export function App() {
     if (!confirm('Usunąć z tej gry wszystkie karty? Możesz to cofnąć, dopóki nie zamkniesz strony.')) return
     change(id, (now) => ({ ...now, cards: [] }), 'usunięcie kart')
     setMenu(false)
+    // Tam jest „Cofnij”.
+    location.hash = gameLink(id, 'talia')
   }
 
   const chosen = game?.cards.filter((card) => card.selected) ?? []
-  const done = { utwory: !!game?.cards.length, talia: chosen.length > 0 && chosen.every((card) => card.yearChecked), druk: false }
+  const done = { utwory: false, talia: chosen.length > 0 && chosen.every((card) => card.yearChecked), druk: false }
+  const rename = (name: string) => game && change(game.id, (now) => ({ ...now, name }), 'nazwa gry')
   const update: UpdateCards = (edit, undoLabel) => game && change(game.id, (now) => withCards(now, edit(now.cards)), undoLabel)
 
   return (
@@ -165,14 +166,14 @@ export function App() {
           </nav>
         )}
         <div class="side">
-          {undo.length > 0 && <button class="undo" onClick={undoLast} aria-label={`Cofnij: ${undo.at(-1)!.label}`} title={`Cofnij: ${undo.at(-1)!.label}`}><Icon name="undo" /> <span>Cofnij</span></button>}
+          {lastChange && <button class="undo" onClick={undoLast} aria-label={`Cofnij: ${lastChange.label}`} title={`Cofnij: ${lastChange.label}`}><Icon name="undo" /> <span>Cofnij</span></button>}
           <PhoneApp />
           <button class="round" aria-label="Nazwa, plik i zapis" onClick={() => setMenu(true)}><Icon name="more" /></button>
         </div>
       </header>
 
       {notice && <p class="alert page-alert" role="alert">{notice} <button class="link" onClick={() => setNotice('')}>Zamknij</button></p>}
-      {!saved && <p class="alert page-alert" role="alert">Przeglądarka nie zapisała ostatnich zmian. Pobierz talię do pliku, żeby ich nie stracić.</p>}
+      {!saved && <p class="alert page-alert" role="alert">Przeglądarka nie zapisała ostatnich zmian. Pobierz grę do pliku, żeby ich nie stracić.</p>}
       {sync.status.kind === 'error' && <p class="alert page-alert" role="alert">{sync.status.text}</p>}
 
       {!game ? <Games games={games} create={create} />
@@ -183,22 +184,22 @@ export function App() {
             onDeckName={(name) => change(game.id, (now) => (now.name ? now : { ...now, name }))}
             loggedIn={loggedIn}
             setLoggedIn={setLoggedIn}
-            cards={game.cards}
+            cards={chosen}
             removed={game.removed}
             deckLink={gameLink(game.id, 'talia')}
           />
         ) : !game.cards.length ? (
           <main class="blank"><h1>Najpierw utwory</h1><p class="lead">Ta gra nie ma jeszcze żadnej karty.</p><a class="button primary big" href={gameLink(game.id, 'utwory')}>Dodaj utwory <Icon name="next" /></a></main>
         ) : step === 'talia' ? (
-          <DeckView key={game.id} game={game.id} cards={game.cards} years={years} check={check} update={update} showYears={showYears} setShowYears={setShowYears} />
+          <DeckView key={game.id} game={game} rename={rename} years={years} check={check} update={update} />
         ) : (
-          <Print key={game.id} name={gameName(game)} cards={chosen} showYears={showYears} setShowYears={setShowYears} deckLink={gameLink(game.id, 'talia')} />
+          <Print key={game.id} name={gameName(game)} cards={chosen} deckLink={gameLink(game.id, 'talia')} />
         )}
 
       {menu && (
         <Menu
           game={game}
-          rename={(name) => game && change(game.id, (now) => ({ ...now, name }), 'nazwa gry')}
+          rename={rename}
           remove={() => game && remove(game)}
           clear={() => game && clear(game.id)}
           sync={sync}

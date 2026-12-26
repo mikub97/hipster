@@ -27,7 +27,7 @@ export function Games({ games, create }: { games: Game[]; create: (name: string)
               <a class={`box box-${index % 4}`} href={gameLink(game.id)}>
                 <span class="box-name">{gameName(game)}</span>
                 <svg aria-hidden="true" viewBox="-150 -8 300 104"><path d={MOUSTACHE} /></svg>
-                <span class="box-count">{game.cards.length ? <>{cardCount(chosen)} z {game.cards.length} zebranych</> : 'Czeka na utwory'}</span>
+                <span class="box-count">{game.cards.length ? cardCount(chosen) : 'Czeka na utwory'}</span>
               </a>
             </li>
           )

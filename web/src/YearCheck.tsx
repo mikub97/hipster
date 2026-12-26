@@ -24,7 +24,7 @@ interface Progress {
 const minutes = (cards: number, secondsPerCard = SECONDS_PER_CARD) => Math.ceil((cards * secondsPerCard) / 60)
 const uncheckedCards = (cards: Card[], years: YearCache) => cards.filter((card) => yearStatus(card, years).kind === 'unchecked')
 
-/** Sprawdzanie lat trwa dalej, gdy ktoś przejdzie do innego kroku, dlatego jego stan jest poza ekranem talii. */
+/** Sprawdzanie lat trwa dalej, gdy ktoś przejdzie do innego kroku, dlatego jego stan jest poza ekranem kart. */
 export function useYearCheck(years: YearCache, setYears: (change: (years: YearCache) => YearCache) => void) {
   const [progress, setProgress] = useState<Progress | null>(null)
   const [error, setError] = useState('')
@@ -32,8 +32,7 @@ export function useYearCheck(years: YearCache, setYears: (change: (years: YearCa
 
   async function start(game: string, cards: Card[], update: UpdateCards) {
     if (progress) return
-    // Losowanie korzysta z całej listy, więc sprawdzam wszystkie karty, zaczynając od tych w talii.
-    const waiting = uncheckedCards(cards, years).sort((a, b) => Number(b.selected) - Number(a.selected))
+    const waiting = uncheckedCards(cards, years)
     const controller = new AbortController()
     abort.current = controller
     const show = (part: Partial<Progress>) => setProgress((now) => ({ game, done: 0, all: waiting.length, secondsPerCard: SECONDS_PER_CARD, busy: false, ...now, ...part }))
@@ -125,6 +124,7 @@ export function YearStrip({ game, cards, years, check, update, edit, removal }: 
 }
 
 function YearsDialog({ cards, years, update, edit, removal, onClose }: Pick<Props, 'cards' | 'years' | 'update'> & Choosing & { onClose: () => void }) {
+  const [listed, setListed] = useState(false)
   const [revealed, setRevealed] = useState<ReadonlySet<string>>(new Set())
   const open = cards.filter((card) => !card.yearChecked && yearStatus(card, years).kind !== 'unchecked')
 
@@ -149,14 +149,14 @@ function YearsDialog({ cards, years, update, edit, removal, onClose }: Pick<Prop
       {!open.length && <p>Wszystkie lata są wybrane.</p>}
       {groups.length > 0 && (
         <>
-          <p>Najszybciej całymi grupami. Lat wtedy nie zobaczysz, więc możesz potem grać.</p>
+          <p>Najszybciej całymi grupami. Nie zobaczysz wtedy tytułów ani lat, więc możesz potem grać.</p>
           <ul>{groups}</ul>
         </>
       )}
       {open.length > 0 && (
-        <>
-          <h3>Po jednym utworze</h3>
-          <ul class="year-list">
+        <details open={listed} onToggle={(event) => setListed(event.currentTarget.open)}>
+          <summary>Po jednym utworze, z tytułami ({open.length})</summary>
+          {listed && <ul class="year-list">
             {open.map((card) => (
               <li key={card.id}>
                 <span class="song"><strong>{card.title || card.id}</strong><span>{card.artist}</span></span>
@@ -164,12 +164,12 @@ function YearsDialog({ cards, years, update, edit, removal, onClose }: Pick<Prop
                   {card.year === null ? <button class="small" onClick={() => edit(card.id)}>Wpisz rok</button>
                     : revealed.has(card.id) ? <YearChoice card={card} years={years} choose={(change) => update((list) => list.map((c) => (c.id === card.id ? change(c) : c)), 'wybór roku')} />
                       : <span class="choice"><span class="hint">{STATUS_NAMES[yearStatus(card, years).kind]}</span><button class="small" onClick={() => setRevealed(new Set([...revealed, card.id]))}>Pokaż</button></span>}
-                  <button class="round danger" aria-label={`Usuń z gry na stałe: ${card.title || card.id}`} title="Usuń z gry na stałe" onClick={() => removal.remove(card)}><Icon name="trash" /></button>
+                  <button class="round danger" aria-label={`Usuń kartę: ${card.title || card.id}`} title="Usuń kartę" onClick={() => removal.remove(card)}><Icon name="trash" /></button>
                 </span>
               </li>
             ))}
-          </ul>
-        </>
+          </ul>}
+        </details>
       )}
       {removal.notice}
     </Dialog>

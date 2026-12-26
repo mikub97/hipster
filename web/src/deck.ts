@@ -20,9 +20,9 @@ export interface Card extends DeckCard {
   isrc?: string
   /** Tytuł sprzed czyszczenia, żeby dało się je cofnąć. */
   originalTitle?: string
-  /** Zaznaczona karta należy do talii. */
+  /** Dawniej kartę można było odłożyć. Teraz false mają tylko karty odłożone przed tą zmianą. */
   selected: boolean
-  /** Przypięta karta zostaje w talii przy losowaniu. */
+  /** Przypięta karta zostaje przy zmniejszaniu gry. */
   pinned: boolean
 }
 
@@ -38,11 +38,10 @@ export interface Track {
 }
 
 export interface Skipped {
-  reason: 'podcast' | 'plik lokalny' | 'bez ID' | 'zły link' | 'nie znaleziono' | typeof REMOVED
+  reason: 'podcast' | 'plik lokalny' | 'bez ID' | 'zły link' | 'nie znaleziono'
   what: string
 }
 
-export const REMOVED = 'usunięty na stałe'
 export const MIN_YEAR = 1900
 export const maxYear = () => new Date().getFullYear() + 1
 export const isTrackId = (id: unknown): id is string => typeof id === 'string' && /^[A-Za-z0-9]{22}$/.test(id)
@@ -57,13 +56,10 @@ export function yearOf(date: string | null | undefined): number | null {
   return isYear(year) ? year : null
 }
 
-/** Oddziela utwory, które ktoś usunął z gry, żeby nie wróciły razem z resztą playlisty. */
-export function withoutRemoved(tracks: Track[], removed: string[] = []): { tracks: Track[]; skipped: Skipped[] } {
-  const gone = new Set(removed)
-  return {
-    tracks: tracks.filter((track) => !gone.has(track.id)),
-    skipped: tracks.filter((track) => gone.has(track.id)).map((track) => ({ reason: REMOVED, what: [track.artist, track.title].filter(Boolean).join(', ') || track.id })),
-  }
+/** Oddziela utwory, które ktoś usunął z gry, żeby nie wróciły bez pytania razem z resztą playlisty. */
+export function splitRemoved(tracks: Track[], removed: string[] = []): { fresh: Track[]; gone: Track[] } {
+  const ids = new Set(removed)
+  return { fresh: tracks.filter((track) => !ids.has(track.id)), gone: tracks.filter((track) => ids.has(track.id)) }
 }
 
 export function addTracks(cards: Card[], tracks: Track[], person: string) {
@@ -75,8 +71,9 @@ export function addTracks(cards: Card[], tracks: Track[], person: string) {
   for (const track of tracks) {
     const existing = byId.get(track.id)
     if (existing) {
-      repeated++
-      if (!existing.isrc && track.isrc) byId.set(track.id, { ...existing, isrc: track.isrc })
+      // Karta odłożona dawniej wraca do gry, skoro ktoś znowu ją importuje.
+      existing.selected ? repeated++ : added++
+      if (!existing.selected || (!existing.isrc && track.isrc)) byId.set(track.id, { ...existing, selected: true, isrc: existing.isrc ?? track.isrc })
       continue
     }
     added++
@@ -128,8 +125,8 @@ export function parseDeck(text: string): { name: string; cards: DeckCard[]; skip
   } catch {
     throw new Error('To nie jest poprawny plik deck.json: nie da się go odczytać.')
   }
-  if (!Array.isArray(data?.cards)) throw new Error('To nie jest plik talii: brakuje w nim listy kart.')
-  if (data.version !== 1) throw new Error(`Ta talia ma nieobsługiwaną wersję formatu (${data.version ?? 'brak'}). Obsługuję wersję 1.`)
+  if (!Array.isArray(data?.cards)) throw new Error('To nie jest plik gry: brakuje w nim listy kart.')
+  if (data.version !== 1) throw new Error(`Ta gra ma nieobsługiwaną wersję formatu (${data.version ?? 'brak'}). Obsługuję wersję 1.`)
 
   const cards: DeckCard[] = []
   const skipped: Skipped[] = []

@@ -129,6 +129,12 @@ describe('import', () => {
     expect(result).toMatchObject({ added: 1, repeated: 1 })
     expect(result.cards[0].title).toBe('Poprawiony')
   })
+  it('przywraca do gry kartę odłożoną przed zmianą, razem z jej poprawkami', () => {
+    const result = addTracks([card(1, { title: 'Poprawiony', selected: false })], [track(1)], '')
+    expect(result).toMatchObject({ added: 1, repeated: 0 })
+    expect(result.cards).toHaveLength(1)
+    expect(result.cards[0]).toMatchObject({ title: 'Poprawiony', selected: true })
+  })
   it('czyści tytuły od razu i pamięta oryginalne', () => {
     const [added] = addTracks([], [{ id: id(1), artist: 'A', title: 'Utwór - 2011 Remaster', year: 2011 }], '').cards
     expect(added).toMatchObject({ title: 'Utwór', originalTitle: 'Utwór - 2011 Remaster' })
@@ -234,6 +240,14 @@ describe('dobieranie talii', () => {
   it('wlicza przypięte karty do równowagi lat', () => {
     const cards = Array.from({ length: 30 }, (_, i) => card(i, { year: 1990 + (i % 3), pinned: i === 0 || i === 3 || i === 6 }))
     expect(countByYear(pickDeck(cards, { count: 9 }))).toEqual(new Map([[1990, 3], [1991, 3], [1992, 3]]))
+  })
+  it('nie blokuje strony przy dużej grze', () => {
+    const many = Array.from({ length: 1500 }, (_, n) => card(n, { title: `Tytuł ${n} - Remastered 2011`, artist: `Zespół ${n % 500}, Gość`, year: 1950 + (n % 74) }))
+    const started = performance.now()
+    expect(pickDeck(many, { count: 60, perArtist: 2 })).toHaveLength(60)
+    expect(pickDeck(many, { count: 1400 })).toHaveLength(1400)
+    // Zapas jest duży, żeby test nie zależał od szybkości komputera.
+    expect(performance.now() - started).toBeLessThan(3000)
   })
 })
 

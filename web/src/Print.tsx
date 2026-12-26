@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'preact/hooks'
+import { Chart } from './Chart'
 import type { Card } from './deck'
 import { download } from './download'
 import boldUrl from './fonts/FiraSans-ExtraBold.ttf?url'
@@ -13,13 +14,10 @@ import { CARD_SIZES, gridFor, layoutCards, layoutTestSheet, PAPERS, printOrder, 
 import type { Fonts } from './pdf'
 import { loadPrint, savePrint } from './storage'
 import { cardCount, message } from './text'
-import { YearsSwitch } from './YearsSwitch'
 
 interface Props {
   name: string
   cards: Card[]
-  showYears: boolean
-  setShowYears: (show: boolean) => void
   deckLink: string
 }
 
@@ -41,7 +39,9 @@ async function loadTools(titles: string, artists: string) {
     if (!response.ok) throw new Error('Nie udało się pobrać fontu do druku. Odśwież stronę.')
     return response.arrayBuffer()
   }
-  const [pdf, medium, bold, display] = await Promise.all([import('./pdf'), font(mediumUrl), font(boldUrl), font(displayUrl)])
+  // Po wdrożeniu nowej wersji stare pliki znikają, więc karta przeglądarki otwarta wcześniej już ich nie pobierze.
+  const library = import('./pdf').catch(() => { throw new Error('Nie udało się przygotować druku. Strona ma nowszą wersję albo nie ma internetu. Odśwież ją, Twoje gry zostaną.') })
+  const [pdf, medium, bold, display] = await Promise.all([library, font(mediumUrl), font(boldUrl), font(displayUrl)])
   const fonts: Fonts = { medium, bold, display }
   const { missing } = pdf.textTools(fonts)
   // Koreański font ma tylko hangul. Resztę, także znaki takie jak ★, ma japoński.
@@ -55,7 +55,10 @@ async function loadTools(titles: string, artists: string) {
   return { ...pdf.textTools(fonts), render: (pages: Page[], title: string, mode: Mode) => pdf.renderPdf(pages, fonts, title, mode) }
 }
 
-export function Print({ name, cards, showYears, setShowYears, deckLink }: Props) {
+/** Ekran druku nie zdradza odpowiedzi, więc podgląd pokazuje sam układ karty. Prawdziwe teksty są tylko w PDF. */
+const withoutAnswer = (card: Card): Card => ({ ...card, artist: 'Wykonawca', title: 'Tytuł', year: null, addedBy: card.addedBy && 'Imię' })
+
+export function Print({ name, cards, deckLink }: Props) {
   const [settings, setSettings] = useState(loadPrint)
   const [tools, setTools] = useState<Awaited<ReturnType<typeof loadTools>> | null>(null)
   const [error, setError] = useState('')
@@ -82,11 +85,9 @@ export function Print({ name, cards, showYears, setShowYears, deckLink }: Props)
   const current = Math.min(sheet, Math.max(0, sheets - 1))
   const preview = useMemo(() => {
     if (!tools) return []
-    // Bez roku podgląd nie ma też koloru dekady.
-    const shown = showYears ? ordered : ordered.map((card) => ({ ...card, year: null }))
     const pages = settings.mode === 'single' ? 1 : 2
-    return layoutCards(shown, settings, tools.measure).slice(current * pages, (current + 1) * pages)
-  }, [tools, ordered, settings, showYears, current])
+    return layoutCards(ordered.map(withoutAnswer), settings, tools.measure).slice(current * pages, (current + 1) * pages)
+  }, [tools, ordered, settings, current])
 
   const withoutYear = cards.filter((card) => card.year === null)
   const unchecked = cards.filter((card) => card.year !== null && !card.yearChecked).length
@@ -108,7 +109,7 @@ export function Print({ name, cards, showYears, setShowYears, deckLink }: Props)
   )
 
   const single = settings.mode === 'single'
-  const sample = useMemo(() => (tools && ordered.length ? sampleCard(showYears ? ordered[0] : { ...ordered[0], year: null }, settings, tools.measure) : null), [tools, ordered, settings, showYears])
+  const sample = useMemo(() => (tools && ordered.length ? sampleCard(withoutAnswer(ordered[0]), settings, tools.measure) : null), [tools, ordered, settings])
   const ready = cards.length > 0 && !withoutYear.length && !unchecked
 
   return (
@@ -116,16 +117,18 @@ export function Print({ name, cards, showYears, setShowYears, deckLink }: Props)
       <div class="sample">{sample?.map((side) => <CardView side={side} size={settings.card} />)}</div>
 
       <div class="stack">
-        <h1>{ready ? 'Talia gotowa do druku' : cards.length ? 'Jeszcze chwila' : 'Talia jest pusta'}</h1>
+        <h1>{ready ? 'Gra gotowa do druku' : cards.length ? 'Jeszcze chwila' : 'W grze nie ma kart'}</h1>
         {cards.length > 0 && <p class="lead">{cardCount(cards.length)} na {sheets} {sheets === 1 ? 'kartce' : 'kartkach'} {PAPERS[settings.paper].name}, {single ? 'jednostronnie' : 'dwustronnie'}.</p>}
 
-        {withoutYear.length > 0 && <p class="alert">Brak roku: {cardCount(withoutYear.length)}. Uzupełnij go albo odłóż te karty: {withoutYear.slice(0, 5).map((card) => card.title).join(', ')}{withoutYear.length > 5 && '…'}</p>}
+        {withoutYear.length > 0 && <p class="alert">Brak roku: {cardCount(withoutYear.length)}. <a href={deckLink}>Uzupełnij lata</a></p>}
         {unchecked > 0 && <p class="alert">Niesprawdzony rok: {cardCount(unchecked)}. Na kartach mogą być błędne odpowiedzi. <a href={deckLink}>Sprawdź lata</a></p>}
         {error && <p class="alert" role="alert">{error}</p>}
+        <Chart cards={cards} />
 
         <div class="actions">
           <button class="primary big" disabled={!tools || !cards.length || withoutYear.length > 0} onClick={printCards}>Pobierz PDF</button>
         </div>
+        <p>W pliku są już wykonawcy, tytuły i lata. Jeśli chcesz potem grać, drukuj bez przeglądania.</p>
         <p><strong>Drukuj w skali 100%, bez dopasowania do strony.</strong> Weź papier co najmniej 200 g/m², bo przez cienki prześwituje rok.</p>
 
         <details>
@@ -186,8 +189,6 @@ export function Print({ name, cards, showYears, setShowYears, deckLink }: Props)
                   </figure>
                 ))}
               </div>
-              <YearsSwitch show={showYears} setShow={setShowYears} />
-              {!showYears && <p class="hint">Lata i kolory dekad są ukryte tylko na podglądzie. W pliku PDF będą widoczne.</p>}
             </div>
           </details>
         )}

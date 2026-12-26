@@ -26,8 +26,8 @@ export function Menu({ game, rename, remove, clear, sync, onClose }: Props) {
             <input value={game.name} placeholder={gameName({ ...game, name: '' })} maxLength={60} onChange={(event) => rename(event.currentTarget.value.trim())} />
           </label>
           <div class="actions">
-            <button disabled={!chosen.length} onClick={() => download(serializeDeck(gameName(game), chosen), 'application/json', gameName(game), 'json')}>Pobierz talię do pliku</button>
-            <span class="hint">Do pliku trafiają tylko karty z talii.</span>
+            <button disabled={!chosen.length} onClick={() => download(serializeDeck(gameName(game), chosen), 'application/json', gameName(game), 'json')}>Pobierz grę do pliku</button>
+            {chosen.length < game.cards.length && <span class="hint">Bez kart odłożonych wcześniej.</span>}
           </div>
           <h3>Zapis między urządzeniami</h3>
         </>

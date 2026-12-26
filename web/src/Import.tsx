@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks'
 import type { UpdateCards } from './App'
 import { parseExportify } from './csv'
-import { addTracks, mergeDeck, parseDeck, REMOVED, withoutRemoved, type Card, type Skipped, type Track } from './deck'
+import { addTracks, mergeDeck, parseDeck, splitRemoved, type Card, type Skipped, type Track } from './deck'
 import { Head } from './Head'
 import { Icon } from './Icon'
 import { parseLinks } from './links'
@@ -15,7 +15,7 @@ interface Props {
   loggedIn: boolean
   setLoggedIn: (value: boolean) => void
   cards: Card[]
-  /** Id kart usuniętych z gry na stałe. */
+  /** Id kart usuniętych z tej gry. */
   removed?: string[]
   deckLink: string
 }
@@ -23,6 +23,8 @@ interface Props {
 interface Report {
   text: string
   skipped: Skipped[]
+  /** Utwory z playlisty, które ktoś wcześniej usunął z gry. */
+  gone: Track[]
   errors: string[]
 }
 
@@ -39,7 +41,7 @@ export function Import({ update, onDeckName, loggedIn, setLoggedIn, cards, remov
 
   /** Wykonuje import, a w razie błędu zachowuje to, co udało się pobrać wcześniej. */
   async function run(label: string, work: (report: Report) => Promise<string>) {
-    const result: Report = { text: '', skipped: [], errors: [] }
+    const result: Report = { text: '', skipped: [], gone: [], errors: [] }
     setBusy(label)
     setReport(null)
     try {
@@ -56,17 +58,17 @@ export function Import({ update, onDeckName, loggedIn, setLoggedIn, cards, remov
     let summary = ''
     update((cards) => {
       const result = addTracks(cards, tracks, person.trim())
-      summary = `Nowe utwory: ${result.added}.` + (result.repeated ? ` Już zebrane: ${result.repeated}.` : '')
+      summary = `Nowe utwory: ${result.added}.` + (result.repeated ? ` Już w grze: ${result.repeated}.` : '')
       return result.cards
     }, 'import')
     return summary
   }
 
-  /** Pomija karty usunięte na stałe. Wklejony link je przywraca, bo to już świadomy wybór. */
+  /** O utwory usunięte wcześniej pyta. Wklejony link przywraca je od razu, bo to już świadomy wybór. */
   function addNew(tracks: Track[], result: Report): string {
-    const wanted = withoutRemoved(tracks, removed)
-    result.skipped.push(...wanted.skipped)
-    return add(wanted.tracks)
+    const { fresh, gone } = splitRemoved(tracks, removed)
+    result.gone.push(...gone)
+    return add(fresh)
   }
 
   const loadPlaylists = () => run('Pobieram listę playlist…', async () => { setPlaylists(await myPlaylists()); return '' })
@@ -98,7 +100,7 @@ export function Import({ update, onDeckName, loggedIn, setLoggedIn, cards, remov
     return add(found.tracks)
   })
 
-  /** Plik talii to JSON, wszystko inne czytam jako CSV z exportify.net. */
+  /** Plik gry to JSON, wszystko inne czytam jako CSV z exportify.net. */
   const importFiles = (input: HTMLInputElement) => run('Czytam plik…', async (result) => {
     const texts: string[] = []
     for (const file of input.files ?? []) {
@@ -125,9 +127,9 @@ export function Import({ update, onDeckName, loggedIn, setLoggedIn, cards, remov
     let summary = ''
     update((cards) => {
       const merged = mergeDeck(cards, deck.cards)
-      summary = `Wczytano „${deck.name || 'talię bez nazwy'}”. Nowe utwory: ${merged.added}.` + (merged.updated ? ` Zastąpione wersją z pliku: ${merged.updated}.` : '')
+      summary = `Wczytano „${deck.name || 'grę bez nazwy'}”. Nowe utwory: ${merged.added}.` + (merged.updated ? ` Zastąpione wersją z pliku: ${merged.updated}.` : '')
       return merged.cards
-    }, 'wczytanie talii')
+    }, 'wczytanie pliku')
     onDeckName(deck.name)
     return summary
   }
@@ -155,7 +157,8 @@ export function Import({ update, onDeckName, loggedIn, setLoggedIn, cards, remov
   return (
     <main class="split">
       <div class="split-text">
-        <h1>Skąd bierzemy muzykę?</h1>
+        <h1>{cards.length ? 'Dodaj utwory' : 'Skąd bierzemy muzykę?'}</h1>
+        {cards.length > 0 && <p class="lead">Nowe utwory dołączą do kart, które już są w grze ({cards.length}). Powtórki pominę.</p>}
 
         {source === 'spotify' && (loggedIn ? (
           <>
@@ -204,7 +207,7 @@ export function Import({ update, onDeckName, loggedIn, setLoggedIn, cards, remov
 
         {source === 'file' && (
           <>
-            <p class="lead">Wybierz playlistę pobraną jako CSV z <a href="https://exportify.net" target="_blank" rel="noreferrer">exportify.net</a> albo plik talii z tej strony.</p>
+            <p class="lead">Wybierz playlistę pobraną jako CSV z <a href="https://exportify.net" target="_blank" rel="noreferrer">exportify.net</a> albo plik gry z tej strony.</p>
             {personField}
             <label class="file button primary big">
               Wybierz pliki
@@ -219,13 +222,17 @@ export function Import({ update, onDeckName, loggedIn, setLoggedIn, cards, remov
             <div class="strip">
               {report.text && <p><strong>{report.text}</strong></p>}
               {report.errors.map((error) => <p>{error}</p>)}
+              {report.gone.length > 0 && (
+                <div class="actions">
+                  <span>{plural(report.gone.length, 'utwór z tej listy był', 'utwory z tej listy były', 'utworów z tej listy było')} już kiedyś w grze i ktoś je usunął.</span>
+                  <button onClick={() => setReport({ ...report, text: add(report.gone), gone: [] })}>Dodaj je z powrotem</button>
+                </div>
+              )}
               {report.skipped.length > 0 && <SkippedList skipped={report.skipped} />}
+              {report.text && <a class="button" href={deckLink}>Przejdź do kart <Icon name="next" /></a>}
             </div>
           )}
         </div>
-        {cards.length > 0 && !busy && (
-          <p class="lead">W grze: <strong>{plural(cards.length, 'utwór', 'utwory', 'utworów')}</strong>. <a href={deckLink}>Ułóż talię</a></p>
-        )}
 
         <p class="others">
           Inne sposoby: {other('spotify', 'playlisty Spotify')} {other('links', 'wklej linki')} {other('file', 'wczytaj plik')}
@@ -242,7 +249,6 @@ function SkippedList({ skipped }: { skipped: Skipped[] }) {
   return (
     <details>
       <summary>Pominięto {plural(skipped.length, 'pozycję', 'pozycje', 'pozycji')} ({groups.map(([reason, items]) => `${reason}: ${items.length}`).join(', ')})</summary>
-      {skipped.some((item) => item.reason === REMOVED) && <p>Utwór usunięty na stałe wróci, gdy wkleisz jego link.</p>}
       <ul>{groups.flatMap(([reason, items]) => items.map((item) => <li>{item.what} <span class="hint">{reason}</span></li>))}</ul>
     </details>
   )

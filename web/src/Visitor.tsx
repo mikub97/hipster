@@ -15,7 +15,7 @@ export function Visitor({ sync }: { sync: Sync }) {
         <div class="split-text">
           <h1>Posłuchaj. Zgadnij rok.</h1>
           <p class="lead">Hipster to karciana gra muzyczna. Skanujesz kod z karty, Spotify gra utwór, a wy ustalacie, z którego jest roku.</p>
-          <p class="lead">Pierwsza talia jest w przygotowaniu.</p>
+          <p class="lead">Pierwsza gra jest w przygotowaniu.</p>
           <button class="link" onClick={() => setEntering(true)}>Wejście dla twórcy gry</button>
         </div>
         <Head />

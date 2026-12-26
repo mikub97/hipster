@@ -55,6 +55,7 @@ strong { font-weight: 600; }
 .top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 16px var(--edge); }
 .home, .logo { display: block; flex: none; }
 .logo img { display: block; width: auto; height: 50px; }
+@media (min-width: 1101px) { .logo img { height: 56px; } }
 .which { font-weight: 600; max-width: 24ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 10px 0; }
 .steps { display: flex; gap: 4px; margin: 0 auto; }
 .steps a { min-height: 44px; padding: 0 20px; border-radius: 22px; display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 1.05rem; text-decoration: none; }
@@ -146,38 +147,34 @@ progress { width: 100%; height: 12px; accent-color: currentColor; }
 
 /* Talia */
 .deck { display: grid; gap: 20px; align-content: start; }
-.size { display: grid; gap: 10px; }
+.size { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .size-main { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px 40px; }
+.size-main > * { min-width: 0; max-width: 100%; }
 .deck > .strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 32px; }
 .deck > .strip > :first-child { flex: 1 1 340px; max-width: 74ch; }
-.counter { display: flex; align-items: center; gap: 16px; }
-.counter h1 { font-size: clamp(3.2rem, 7.6vw, 5.4rem); white-space: nowrap; line-height: 1; }
-.counter h1 input { display: inline-block; min-height: 0; padding: 0; margin: 0; border: 0; border-radius: 0; background: none; font: inherit; letter-spacing: inherit; text-align: center; box-shadow: inset 0 -5px 0 var(--red); }
-/* Niewidoczne najdłuższe odmiany trzymają stałą szerokość słowa, więc przycisk + stoi w miejscu. */
-.word { display: inline-grid; text-align: left; }
-.word::after { content: 'karta\A karty'; white-space: pre; height: 0; overflow: hidden; visibility: hidden; }
-.counter .round { width: 52px; height: 52px; border-color: currentColor; }
+.size h1 { font-size: clamp(3.2rem, 7.6vw, 5.4rem); line-height: 1; }
+.game-name { display: flex; align-items: center; gap: 4px; margin-bottom: 6px; }
+.size .game-name input { field-sizing: content; width: auto; min-width: 4ch; max-width: 100%; min-height: 44px; margin-left: -10px; padding: 0 10px; border-color: transparent; background: none; font: 900 1.6rem/1.2 var(--display); text-overflow: ellipsis; }
+.game-name .icon { flex: none; }
+.size .game-name:hover input, .size .game-name input:focus { border-color: var(--field); }
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
-.bar input { flex: 1 1 240px; width: auto; max-width: 420px; margin-left: auto; border-radius: 24px; }
-.chips { display: flex; gap: 6px; }
-.chips button { border-color: transparent; padding: 0 18px; }
-.chips span { font-weight: 400; }
-.chips [aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
+.bar input { flex: 1 1 240px; width: auto; max-width: 420px; border-radius: 24px; }
+/* Lista z tytułami jest niżej i zwinięta, żeby nikt jej przypadkiem nie podejrzał. */
+.list { margin-top: clamp(20px, 6vh, 56px); border-top: 2px solid var(--line); scroll-margin-top: 8px; }
+.list > summary { padding: 18px 0; font-size: 1.15rem; }
+.list > :not(summary) + * { margin-top: 20px; }
 .tools { border-bottom: 2px solid var(--line); }
 .tools > .stack { gap: 20px; padding-bottom: 24px; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(146px, 15vw, 176px), 1fr)); gap: 26px 24px; padding: 8px 6px; }
 .cards li { position: relative; transform: rotate(var(--turn)); transition: transform .16s; }
 .cards li:hover, .cards li:focus-within { transform: none; z-index: 1; }
-.cards .off .face { opacity: .55; }
 .card { display: block; width: 100%; min-height: 0; padding: 0; border: 0; border-radius: 13cqw; }
 .card:focus-visible { outline-offset: 6px; border-radius: 24px; }
 .toggle { position: absolute; right: -10px; top: -10px; width: 44px; min-height: 44px; padding: 0; border: 3px solid var(--bg); background: var(--accent) !important; color: var(--on-accent); }
 @media (hover: hover) and (min-width: 761px) {
   .toggle { opacity: 0; }
-  .cards li:hover .toggle, .cards li:focus-within .toggle, .off .toggle { opacity: 1; }
+  .cards li:hover .toggle, .cards li:focus-within .toggle { opacity: 1; }
 }
-/* Po lewej, żeby nie sąsiadował z przyciskiem „Odłóż” karty poniżej. */
-.discard { top: auto; right: auto; left: -10px; bottom: -12px; background: var(--bg) !important; color: var(--danger); box-shadow: inset 0 0 0 2px var(--line); }
 .flag { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); padding: 1px 12px; border-radius: 14px; background: var(--red); color: var(--night); font-size: .95rem; white-space: nowrap; }
 .pinned { position: absolute; left: -8px; top: -8px; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: var(--red); color: var(--night); border: 3px solid var(--bg); }
 .pinned .icon { width: 18px; height: 18px; }
@@ -236,28 +233,20 @@ dialog h3 + p { margin-top: 8px; }
 
 /* Wykres */
 .chart { display: grid; gap: 6px; max-width: 760px; }
-.chart figcaption { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-weight: 600; }
-.switch { display: flex; }
-.switch button { min-height: 40px; padding: 0 16px; font-weight: 400; }
-.switch button:first-child { border-radius: 20px 0 0 20px; }
-.switch button:last-child { border-radius: 0 20px 20px 0; border-left: 0; }
-.switch [aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
+.chart figcaption { font-weight: 600; }
 .bars { display: flex; height: 170px; }
 .column { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.plot { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; border-bottom: 2px solid var(--field); padding-top: 24px; min-height: 0; }
-.years .plot { padding: 4px 1px 0; }
+.plot { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; border-bottom: 2px solid var(--field); padding: 24px 1px 0; min-height: 0; }
 .bar-value { font-size: .95rem; line-height: 1.4; margin-top: -22px; }
-.column .fill { width: 100%; max-width: 28px; background: light-dark(var(--red), var(--sun)); border-radius: 6px 6px 0 0; flex: none; }
-.years .fill { border-radius: 2px 2px 0 0; }
+.column .fill { width: 100%; max-width: 28px; background: light-dark(var(--red), var(--sun)); border-radius: 2px 2px 0 0; flex: none; }
 .fill.active { filter: brightness(1.2); }
-.tick { height: 24px; font-size: .9rem; line-height: 24px; color: var(--muted); display: flex; justify-content: center; white-space: nowrap; }
-.years .tick { width: 0; align-self: center; }
+.tick { height: 24px; font-size: .9rem; line-height: 24px; color: var(--muted); display: flex; justify-content: center; white-space: nowrap; width: 0; align-self: center; }
 .chart-note { color: var(--muted); min-height: 1.5em; }
 
 /* Pasek twórcy nie może się zawinąć, gdy pojawia się „Cofnij”, bo przesunąłby cały ekran. */
+@media (max-width: 1100px) { .top:has(.round) .logo img { width: 46px; object-fit: cover; object-position: left; } }
+@media (max-width: 1400px) { .which { flex: 1 1 0; min-width: 0; } }
 @media (max-width: 1240px) {
-  .top:has(.round) .logo img { width: 46px; object-fit: cover; object-position: left; }
-  .which { flex: 1 1 0; min-width: 0; }
   .undo { width: 48px; padding: 0; }
   .undo span { display: none; }
 }
@@ -277,14 +266,10 @@ dialog h3 + p { margin-top: 8px; }
   .phone-app { min-height: 44px; padding: 0 14px; font-size: 1rem; }
   .phone-app .icon { display: none; }
   .steps { order: 3; flex: 1 0 100%; margin: 0; justify-content: space-between; }
-  .steps a { flex: 1; justify-content: center; padding: 0 8px; }
+  .steps a { flex: auto; justify-content: center; padding: 0 8px; white-space: nowrap; }
   .steps + .side, .side { margin-left: auto; }
-  .counter { justify-content: space-between; gap: 8px; }
-  /* Największy rozmiar, przy którym liczba, najdłuższe słowo i oba przyciski mieszczą się w wierszu. */
-  .counter h1 { font-size: min(3.2rem, calc((100vw - 2 * var(--edge) - 124px) / (var(--digits) * .66 + 2.95))); }
   .toggle { width: 38px; min-height: 38px; right: -8px; top: -8px; }
   .toggle::after { content: ''; position: absolute; inset: -6px; }
-  .discard { top: auto; right: auto; left: -8px; bottom: -14px; }
   .size-main > *, .size .big { flex: 1 0 100%; }
   .bar input { max-width: none; }
   .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 20px; }

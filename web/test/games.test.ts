@@ -1,6 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { REMOVED, withoutRemoved, type Card } from '../src/deck'
-import { resizeDeck } from '../src/resize'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { splitRemoved, type Card } from '../src/deck'
 import { forgetConnection, forgetSynced, hasOwnDeck, loadDeleted, loadGames, loadSynced, loadYears, MAIN_GAME, removeGame, saveDeleted, saveGame, saveSynced, saveYears, withCards, type Deck, type Game } from '../src/storage'
 import { syncGames, type GameStore } from '../src/sync'
 
@@ -202,15 +201,15 @@ describe('wiele gier', () => {
   })
 })
 
-describe('karty usunięte na stałe', () => {
+describe('karty usunięte z gry', () => {
   const start: Game = { id: MAIN_GAME, name: '', cards: [card(1), card(2), card(3)] }
   const without = (game: Game, n: number) => withCards(game, game.cards.filter((c) => c.id !== id(n)))
   const track = (n: number) => ({ id: id(n), artist: `W${n}`, title: `T${n}`, year: 2000 })
 
-  it('nie wracają przy imporcie, a zostają pokazane jako pominięte', () => {
-    const { tracks, skipped } = withoutRemoved([track(1), track(2), track(9)], without(start, 2).removed)
-    expect(tracks.map((t) => t.id)).toEqual([id(1), id(9)])
-    expect(skipped).toEqual([{ reason: REMOVED, what: 'W2, T2' }])
+  it('przy imporcie są osobno, żeby strona mogła o nie zapytać', () => {
+    const { fresh, gone } = splitRemoved([track(1), track(2), track(9)], without(start, 2).removed)
+    expect(fresh.map((t) => t.id)).toEqual([id(1), id(9)])
+    expect(gone.map((t) => t.id)).toEqual([id(2)])
   })
 
   it('zapamiętują się przy usunięciu i zapominają, gdy karta wróci', () => {
@@ -219,7 +218,7 @@ describe('karty usunięte na stałe', () => {
     const back = withCards(smaller, [...smaller.cards, card(2)])
     expect(back.removed).toEqual([id(1)])
     expect(withCards(back, start.cards)).toEqual(start)
-    // Odłożenie karty to nie usunięcie.
+    // Karty odłożone przed zmianą to nie usunięte.
     expect(withCards(start, start.cards.map((c) => ({ ...c, selected: false }))).removed).toBeUndefined()
   })
 
@@ -270,51 +269,5 @@ describe('karty usunięte na stałe', () => {
     await phone.sync()
     expect(phone.game(MAIN_GAME)!.cards.find((c) => c.id === id(2))?.year).toBe(1999)
     expect(phone.game(MAIN_GAME)!.removed).toBeUndefined()
-  })
-})
-
-describe('liczba kart w talii', () => {
-  let cards: Card[]
-  const deck = (list: Card[]) => list.filter((c) => c.selected)
-  beforeEach(() => {
-    // Trzy karty z 1980, po jednej z innych lat, reszta odłożona.
-    cards = Array.from({ length: 20 }, (_, n) => card(n, { year: n < 3 ? 1980 : 1950 + n, selected: n < 10 }))
-  })
-
-  it('większa dokłada karty, a obecnych nie wymienia', () => {
-    const next = resizeDeck(cards, { count: 14 })
-    expect(deck(next)).toHaveLength(14)
-    for (const c of deck(cards)) expect(next.find((other) => other.id === c.id)!.selected).toBe(true)
-    expect(next.map((c) => c.pinned)).toEqual(cards.map((c) => c.pinned))
-  })
-  it('mniejsza odkłada najpierw karty z roku, który ma ich najwięcej', () => {
-    expect(deck(resizeDeck(cards, { count: 8 })).filter((c) => c.year === 1980)).toHaveLength(1)
-  })
-  it('mniejsza zaczyna od kart bez roku i nie rusza przypiętych', () => {
-    cards[5] = { ...cards[5], year: null }
-    expect(resizeDeck(cards, { count: 9 })[5].selected).toBe(false)
-    const pinned = cards.map((c, n) => ({ ...c, pinned: n < 4 }))
-    expect(deck(resizeDeck(pinned, { count: 0 })).map((c) => c.id)).toEqual(pinned.slice(0, 4).map((c) => c.id))
-  })
-  it('większa trzyma się limitu, dopóki się da, a potem dokłada mimo niego', () => {
-    // Wśród odłożonych tylko dwie ostatnie karty są innych wykonawców.
-    const same = cards.map((c, n) => ({ ...c, artist: n < 18 ? 'Ten sam' : `Inny ${n}` }))
-    const added = (count: number) => resizeDeck(same, { count, perArtist: 2 }).flatMap((c, n) => (c.selected && n >= 10 ? [n] : []))
-    expect(added(12)).toEqual([18, 19])
-    expect(added(15)).toHaveLength(5)
-    expect(added(20)).toHaveLength(10)
-  })
-  it('nie dokłada kart bez roku ani powtórzonej piosenki', () => {
-    const list = [card(1), card(2, { year: null, selected: false }), { ...card(1), id: id(50), selected: false }, card(3, { selected: false })]
-    expect(deck(resizeDeck(list, { count: 4 })).map((c) => c.id)).toEqual([id(1), id(3)])
-  })
-  it('nie blokuje strony przy dużej grze', () => {
-    const many = Array.from({ length: 1500 }, (_, n) => card(n, { title: `Tytuł ${n} - Remastered 2011`, artist: `Zespół ${n % 500}, Gość`, year: 1950 + (n % 74) }))
-    const started = performance.now()
-    const small = resizeDeck(many, { count: 60, perArtist: 2 })
-    expect(deck(small)).toHaveLength(60)
-    expect(deck(resizeDeck(small, { count: 61, perArtist: 2 }))).toHaveLength(61)
-    // Pierwsza wersja liczyła to ponad minutę. Zapas jest duży, żeby test nie zależał od szybkości komputera.
-    expect(performance.now() - started).toBeLessThan(3000)
   })
 })
