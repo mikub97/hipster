@@ -171,9 +171,11 @@ describe('zawartość kart', () => {
   })
 
   it('ma polskie i portugalskie znaki, a braki w foncie zgłasza', () => {
-    expect(missing('ąćęłńóśźżĄĆĘŁŃÓŚŹŻ ãõáéíóúâêôàçÃÕÁÉÍÓÚÂÊÔÀÇ ñüößåæøčřžđőű „”–—’…&!?')).toEqual([])
-    expect(missing('Кино Μίκης')).toEqual([])
-    expect(missing('A 東京')).toEqual(['東', '京'])
+    for (const font of ['medium', 'bold'] as const) {
+      expect(missing('ąćęłńóśźżĄĆĘŁŃÓŚŹŻ ãõáéíóúâêôàçÃÕÁÉÍÓÚÂÊÔÀÇ ñüößåæøčřžđőű „”–—’…&!?', font)).toEqual([])
+      expect(missing('Кино Μίκης', font)).toEqual([])
+      expect(missing('A 東京', font)).toEqual(['東', '京'])
+    }
   })
 
   it('tekst na każdym kolorze dekady jest czytelny', () => {
@@ -189,6 +191,47 @@ describe('zawartość kart', () => {
   it('krawędź wspólna dla dwóch kart ma jedną linię', () => {
     const lines = layoutCards(deck(12), DEFAULT_SETTINGS, measure)[0].shapes.filter((shape) => shape.kind === 'line')
     expect(lines).toHaveLength(3 * 5 + 4 * 4)
+  })
+})
+
+describe('japońskie znaki', () => {
+  const both = { ...fonts, 'medium-jp': font('NotoSansJP-Medium'), 'bold-jp': font('NotoSansJP-ExtraBold') }
+  const tools = textTools(both)
+
+  it('font japoński ma kanę, kanji i znaki przestankowe', () => {
+    for (const font of ['medium', 'bold'] as const) {
+      expect(tools.missing('心臓の扉 夜に駆ける ドライフラワー 残酷な天使のテーゼ 髙橋 山﨑 剝 塡 「」『』、。・ー～ ！？ ★♪ ｶﾀｶﾅ', font)).toEqual([])
+      expect(tools.missing('사랑', font)).toEqual(['사', '랑'])
+    }
+  })
+
+  it('tekst bez japońskich znaków ma taką samą szerokość jak dotąd', () => {
+    for (const text of ['Zażółć Gęślą & Coração', 'AVA To 11', '']) expect(tools.measure(text, 'bold')).toBe(measure(text, 'bold'))
+  })
+
+  it('drukuje japońskie i łacińskie znaki obok siebie, w środku karty', async () => {
+    const card = { ...deck(1)[0], title: '心臓の扉', artist: '山田 Trio 東京', year: 1987 }
+    const layout = layoutCards([card], DEFAULT_SETTINGS, tools.measure)
+    const pages = await render(renderPdf(layout, both, 'Talia', 'long'))
+    const texts = pages[1].texts
+    const middle = pages[1].texts.find((item) => item.text === '1987')!.x
+    expect(texts.find((item) => item.text === '心臓の扉')!.x).toBeCloseTo(middle, 1)
+    const line = texts.filter((item) => /山田|Trio|東京/.test(item.text))
+    expect(line.map((item) => item.text.trim()).join(' ')).toBe('山田 Trio 東京')
+    expect(line[0].y).toBe(line.at(-1)!.y)
+  })
+
+  it('długi japoński tytuł łamie bez spacji i nie zaczyna wiersza od znaku przestankowego', () => {
+    const text = '残酷な天使のテーゼ、少年よ神話になれ。窓辺からやがて飛び立つ「ほとばしる熱いパトス」'
+    const { lines, size } = fitText(text, 49, 14, 5.5, 'medium', tools.measure)
+    expect(lines.join('')).toBe(text)
+    expect(lines.length).toBeGreaterThan(1)
+    expect(size).toBeGreaterThan(5.5 * 0.5)
+    for (const line of lines) {
+      expect(tools.measure(line, 'medium') * size).toBeLessThanOrEqual(49 + 1e-6)
+      expect(line).not.toMatch(/^[ーッャュョっゃゅょ、。！？」』）]|[「『（]$/)
+    }
+    expect(fitText('Live at 武道館', 200, 14, 5.5, 'medium', tools.measure).lines).toEqual(['Live at 武道館'])
   })
 })
 

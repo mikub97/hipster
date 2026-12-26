@@ -3,6 +3,8 @@ import type { Card } from './deck'
 import { download } from './download'
 import boldUrl from './fonts/FiraSans-ExtraBold.ttf?url'
 import mediumUrl from './fonts/FiraSans-Medium.ttf?url'
+import japaneseBoldUrl from './fonts/NotoSansJP-ExtraBold.ttf?url'
+import japaneseMediumUrl from './fonts/NotoSansJP-Medium.ttf?url'
 // Bez no-inline tak mały plik trafiłby do kodu jako data:, a tego nie przepuszcza polityka bezpieczeństwa strony.
 import displayUrl from './fonts/Fraunces-digits.ttf?no-inline'
 import { CARD_SIZES, gridFor, layoutCards, layoutTestSheet, PAPERS, printOrder, type Measure, type Mode, type Page, type PrintSettings, type Shape } from './layout'
@@ -31,7 +33,7 @@ const MODE_HINTS: Record<Mode, string> = {
 }
 
 /** Biblioteka PDF i fonty są duże, więc pobierają się dopiero, gdy jest co drukować. */
-async function loadTools() {
+async function loadTools(titles: string, artists: string) {
   const font = async (url: string) => {
     const response = await fetch(url)
     if (!response.ok) throw new Error('Nie udało się pobrać fontu do druku. Odśwież stronę.')
@@ -39,6 +41,9 @@ async function loadTools() {
   }
   const [pdf, medium, bold, display] = await Promise.all([import('./pdf'), font(mediumUrl), font(boldUrl), font(displayUrl)])
   const fonts: Fonts = { medium, bold, display }
+  const { missing } = pdf.textTools(fonts)
+  if (missing(titles, 'medium').length) fonts['medium-jp'] = await font(japaneseMediumUrl)
+  if (missing(artists, 'bold').length) fonts['bold-jp'] = await font(japaneseBoldUrl)
   for (const [name, data] of Object.entries(fonts)) document.fonts.add(await new FontFace(`karta-${name}`, data).load())
   return { ...pdf.textTools(fonts), render: (pages: Page[], title: string, mode: Mode) => pdf.renderPdf(pages, fonts, title, mode) }
 }
@@ -49,9 +54,14 @@ export function Print({ name, cards, showYears, setShowYears, deckLink }: Props)
   const [error, setError] = useState('')
   const [sheet, setSheet] = useState(0)
 
+  // Imię dodającego jest drukowane tym samym fontem co tytuł.
+  const titles = useMemo(() => cards.map((card) => `${card.title} ${card.addedBy}`).join(' '), [cards])
+  const artists = useMemo(() => cards.map((card) => card.artist).join(' '), [cards])
   useEffect(() => {
-    loadTools().then(setTools, (reason) => setError(message(reason)))
-  }, [])
+    let current = true
+    loadTools(titles, artists).then((loaded) => current && setTools(loaded), (reason) => current && setError(message(reason)))
+    return () => { current = false }
+  }, [titles, artists])
 
   function change(next: Partial<PrintSettings>) {
     const all = { ...settings, ...next }
@@ -227,7 +237,7 @@ function Shapes({ shapes }: { shapes: Shape[] }) {
         if (shape.kind === 'qr')
           return <path d={shape.bars.map(([col, row, length]) => `M${shape.x + col * shape.module} ${shape.y + row * shape.module}h${length * shape.module}v${shape.module}h${-length * shape.module}z`).join('')} />
         if (shape.kind === 'path') return <path d={shape.d} fill={shape.fill} transform={`translate(${shape.x} ${shape.y}) scale(${shape.scale})`} />
-        return <text x={shape.x} y={shape.y} font-size={shape.size} font-family={`karta-${shape.font}`} fill={shape.color} text-anchor={ANCHORS[shape.align]}>{shape.text}</text>
+        return <text x={shape.x} y={shape.y} font-size={shape.size} font-family={`karta-${shape.font}, karta-${shape.font}-jp`} fill={shape.color} text-anchor={ANCHORS[shape.align]}>{shape.text}</text>
       })}
     </>
   )

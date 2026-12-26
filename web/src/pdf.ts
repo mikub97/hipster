@@ -1,7 +1,8 @@
 import { jsPDF } from 'jspdf'
 import type { FontName, Measure, Mode, Page } from './layout'
 
-export type Fonts = Record<FontName, ArrayBuffer>
+/** Font japoński jest duży, więc jest tylko wtedy, gdy na kartach są znaki, których nie ma główny font. */
+export type Fonts = Record<FontName, ArrayBuffer> & Partial<Record<'medium-jp' | 'bold-jp', ArrayBuffer>>
 
 const PT = 72 / 25.4
 const FAMILY = 'Fira Sans'
@@ -22,15 +23,33 @@ function createDocument(fonts: Fonts, width = 210, height = 297): jsPDF {
   return doc
 }
 
+function hasGlyph(doc: jsPDF, font: string, char: string): boolean {
+  const { metadata } = doc.setFont(FAMILY, font).getFont() as unknown as { metadata: { characterToGlyph: (code: number) => number } }
+  return metadata.characterToGlyph(char.codePointAt(0)!) > 0
+}
+
+/** Dzieli tekst na kawałki z jednym fontem. Font japoński dostaje tylko te znaki, których nie ma główny. */
+function split(doc: jsPDF, fonts: Fonts, text: string, font: FontName): { text: string; font: string; width: number }[] {
+  const japanese = `${font}-jp`
+  const parts: { text: string; font: string }[] = []
+  for (const char of text.normalize('NFC')) {
+    const own = !(japanese in fonts) || hasGlyph(doc, font, char) || !hasGlyph(doc, japanese, char) ? font : japanese
+    const last = parts.at(-1)
+    if (last?.font === own) last.text += char
+    else parts.push({ text: char, font: own })
+  }
+  return parts.map((part) => ({ ...part, width: doc.setFont(FAMILY, part.font).getStringUnitWidth(part.text) }))
+}
+
+const total = (parts: { width: number }[]) => parts.reduce((sum, part) => sum + part.width, 0)
+
 /** Mierzy tekst dokładnie tak, jak zostanie zapisany w PDF, i szuka znaków, których nie ma w foncie. */
-export function textTools(fonts: Fonts): { measure: Measure; missing: (text: string) => string[] } {
+export function textTools(fonts: Fonts): { measure: Measure; missing: (text: string, font: FontName) => string[] } {
   const doc = createDocument(fonts)
   return {
-    measure: (text, font) => doc.setFont(FAMILY, font).getStringUnitWidth(text),
-    missing: (text) => {
-      const { metadata } = doc.setFont(FAMILY, 'medium').getFont() as unknown as { metadata: { characterToGlyph: (code: number) => number } }
-      return [...new Set(text.replace(/\s/g, ''))].filter((char) => !metadata.characterToGlyph(char.codePointAt(0)!))
-    },
+    measure: (text, font) => total(split(doc, fonts, text, font)),
+    missing: (text, font) => [...new Set(text.normalize('NFC').replace(/\s/g, ''))]
+      .filter((char) => !hasGlyph(doc, font, char) && !(`${font}-jp` in fonts && hasGlyph(doc, `${font}-jp`, char))),
   }
 }
 
@@ -72,8 +91,13 @@ export function renderPdf(pages: Page[], fonts: Fonts, title: string, mode: Mode
         for (const [, command, numbers] of shape.d.matchAll(/([MLCZ])([^MLCZ]*)/g)) write(`${numbers} ${{ M: 'm', L: 'l', C: 'c', Z: 'h' }[command]}`)
         write('f Q')
       } else {
-        doc.setFont(FAMILY, shape.font).setFontSize(shape.size * PT).setTextColor(shape.color)
-        doc.text(shape.text, shape.x, shape.y, { align: shape.align })
+        const parts = split(doc, fonts, shape.text, shape.font)
+        let x = shape.x - total(parts) * shape.size * { left: 0, center: 0.5, right: 1 }[shape.align]
+        doc.setFontSize(shape.size * PT).setTextColor(shape.color)
+        for (const part of parts) {
+          doc.setFont(FAMILY, part.font).text(part.text, x, shape.y)
+          x += part.width * shape.size
+        }
       }
     }
     write('Q')

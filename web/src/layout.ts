@@ -110,17 +110,23 @@ export function printOrder(cards: Card[]): Card[] {
   return cards.map((card) => ({ card, order: hash(card.id) })).sort((a, b) => a.order - b.order || (a.card.id < b.card.id ? -1 : 1)).map(({ card }) => card)
 }
 
+/**
+ * Słowa razem ze spacją przed nimi. Japoński nie ma spacji, więc tam osobnym słowem jest każdy znak, tylko znak
+ * przestankowy, przedłużenie i mała kana zostają przy poprzednim, a nawias otwierający przy następnym.
+ */
+const WORDS = /\s?(?:[「『（【〈《〔]*[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}][ーぁぃぅぇぉっゃゅょァィゥェォッャュョ々、。，．・：；！？!?」』）】〉》〕)]*|[^\s\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]+)/gu
+
 /** Dzieli tekst na wiersze. Zwraca null, gdy słowo jest szersze niż wiersz i nie wolno go dzielić. */
 function wrap(text: string, width: number, measure: (text: string) => number, breakWords: boolean): string[] | null {
   const lines: string[] = []
   let line = ''
-  for (let word of text.split(/\s+/).filter(Boolean)) {
-    const joined = line ? `${line} ${word}` : word
-    if (measure(joined) <= width) {
-      line = joined
+  for (const next of text.trim().replace(/\s+/g, ' ').match(WORDS) ?? []) {
+    if (measure(line + next) <= width) {
+      line += next
       continue
     }
     if (line) lines.push(line)
+    let word = next.trimStart()
     while (measure(word) > width) {
       if (!breakWords) return null
       let length = [...word].length - 1
