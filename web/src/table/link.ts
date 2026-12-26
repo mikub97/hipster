@@ -8,6 +8,54 @@ export interface Seat {
   away: boolean
   /** Oś czasu, od najstarszej karty. */
   cards: Song[]
+  /** W grze na punkty. */
+  points: number
+}
+
+/** AXIS to układanie kart na osi czasu, MELODY to „Jaka to melodia?”, a SAMPLED „Who sampled?”. */
+export type Mode = 'AXIS' | 'MELODY' | 'SAMPLED'
+
+/** Odpowiedź w „Who sampled?”. Puste pole i brak roku oznaczają, że gracz nie wie. */
+export interface Guess {
+  artist: string
+  album: string
+  year?: number
+}
+
+/** Nazwy, które można wybrać przy wpisywaniu. */
+export interface Hints {
+  artists: string[]
+  albums: string[]
+}
+
+/** Runda gry na punkty. Do odsłonięcia nie ma w niej dobrej odpowiedzi ani cudzych wyborów. */
+export interface Quiz {
+  rounds: number
+  /** Spóźniony gracz odpowiada dopiero od następnej rundy. */
+  taking: boolean
+  /** Muzyka już ruszyła, więc można odpowiadać. */
+  started: boolean
+  /** Milisekundy, które minęły, gdy telefon DJ-a wysyłał ten stan. */
+  elapsed: number
+  limit: number
+  running: boolean
+  answered: number[]
+  card?: Song
+  results?: { player: number; points: number; choice?: number; guess?: Guess; hits?: { artist: number; album: number; year: number; first: number } }[]
+  /** Brak, gdy DJ kazał poczekać. */
+  nextIn?: number
+  // Tylko „Jaka to melodia?”. Odpowiedzi pojawiają się razem z muzyką.
+  choices?: { artist: string; title: string }[]
+  yours?: number
+  right?: number
+  // Tylko „Who sampled?”.
+  /** To, co ten gracz wpisał do tej pory. */
+  guess?: Guess
+  /** Album odsłoniętej karty i utwór, z którego jest sampel. */
+  album?: string
+  original?: Song
+  /** DJ wyrzucił tę parę. */
+  dropped?: boolean
 }
 
 export interface Song {
@@ -40,8 +88,13 @@ export interface TableView {
   /** Gry do wyboru. Też tylko dla DJ-a. */
   library?: Library
   game?: GameInfo
+  mode: Mode
   /** Tyle kart na osi wygrywa. */
   goal: number
+  /** Tyle utworów ma gra na punkty. */
+  rounds: number
+  /** Utwory do „Who sampled?”. Tylko dla DJ-a. */
+  pairs?: { count: number; loading: boolean; problem?: string }
   phase: 'LOBBY' | 'GAME' | 'OVER'
   players: Seat[]
   /** Czyja kolej. */
@@ -57,6 +110,7 @@ export interface TableView {
   left: number
   music: 'NONE' | 'LOADING' | 'PLAYING' | 'PAUSED' | 'ENDED' | 'FAILED'
   winners: number[]
+  quiz?: Quiz
 }
 
 export type Move =
@@ -64,12 +118,18 @@ export type Move =
   | { type: 'remove' | 'earlier' | 'later'; id: number }
   | { type: 'pick'; game: string }
   | { type: 'goal'; goal: number }
+  | { type: 'mode'; mode: Mode }
+  | { type: 'rounds'; rounds: number }
+  | { type: 'answer'; round: number; choice: number }
+  | ({ type: 'guess'; round: number; done: boolean } & Guess)
+  | { type: 'next' | 'hold' | 'drop' | 'keep'; round: number }
   | { type: 'aim' | 'place'; gap: number }
   | { type: 'library' | 'start' | 'again' | 'draw' | 'skip' | 'toggle' | 'restart' }
 
 export type Link =
   | { kind: 'connecting'; lost: boolean }
-  | { kind: 'open'; view: TableView; lost: boolean }
+  /** at to chwila, w której przyszedł ten stan. Od niej liczę dalej czas rundy. */
+  | { kind: 'open'; view: TableView; at: number; lost: boolean }
   /** Tego stołu już nie ma, np. DJ zaczął nową grę z nowym kodem. */
   | { kind: 'closed' }
 
@@ -103,11 +163,13 @@ export class TableLink {
   private readonly code: string
   private key: string | null
   private view: TableView | null = null
+  private at = 0
   private request = new AbortController()
   private wakeUp: () => void = () => {}
   /** Zmienia się razem z kluczem. Odpowiedź na pytanie zadane przed zmianą jest już nieaktualna. */
   private epoch = 0
   private stopped = false
+  private words: Hints | null = null
 
   constructor(hash: string, private readonly show: (link: Link) => void) {
     const [code = '', hostKey] = hash.replace(/^#/, '').split('/')
@@ -139,7 +201,7 @@ export class TableLink {
         // Przerwane, bo gracz właśnie wrócił albo zmienił się klucz. Pytam od razu jeszcze raz.
         if (this.stopped || epoch !== this.epoch) continue
         failures++
-        if (failures > 1) this.show(this.view ? { kind: 'open', view: this.view, lost: true } : { kind: 'connecting', lost: true })
+        if (failures > 1) this.show(this.view ? { kind: 'open', view: this.view, at: this.at, lost: true } : { kind: 'connecting', lost: true })
         await new Promise<void>((resolve) => {
           this.wakeUp = resolve
           setTimeout(resolve, RETRY)
@@ -187,10 +249,19 @@ export class TableLink {
     this.refresh()
   }
 
+  /** Podpowiedzi są te same przez całą grę, więc pobieram je raz. */
+  async hints(): Promise<Hints> {
+    if (this.words) return this.words
+    const response = await fetch('podpowiedzi', { headers: this.headers(), signal: AbortSignal.timeout(8_000) })
+    if (!response.ok) throw new Error(String(response.status))
+    return (this.words = await response.json())
+  }
+
   private accept(view: TableView) {
     if (this.view && view.version < this.view.version) return
     this.view = view
-    this.show({ kind: 'open', view, lost: false })
+    this.at = performance.now()
+    this.show({ kind: 'open', view, at: this.at, lost: false })
   }
 
   private headers(): Record<string, string> {

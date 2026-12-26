@@ -82,7 +82,7 @@ fun TravelScreen(model: GameViewModel, onFix: (Fix) -> Unit, onBack: () -> Unit)
                 onNext = travel::replaceSong,
                 onRetry = model.game::retry,
                 onFix = onFix,
-                nextLabel = "Weź inną kartę",
+                nextLabel = "Weź inny utwór",
             )
         }
     }

@@ -3,6 +3,8 @@
 button, .button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 button:not(:disabled):active, .button:active { transform: scale(.96); }
 .whole { white-space: nowrap; }
+/* Tylko dla czytnika ekranu */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .scene > main { max-width: 560px; padding-top: 4px; padding-bottom: max(28px, env(safe-area-inset-bottom)); }
 .logo img { height: 40px; }
 .top { padding-top: max(12px, env(safe-area-inset-top)); padding-bottom: 8px; }
@@ -36,7 +38,7 @@ h1 { font-size: clamp(2rem, 9vw, 2.6rem); }
 /* Pasek z najważniejszym przyciskiem jest zawsze pod kciukiem. Przewijanie zostawia na niego miejsce. */
 :root { scroll-padding: 12px 0 110px; }
 .bar { position: sticky; bottom: 0; z-index: 2; margin: auto calc(-1 * var(--edge)) calc(-1 * max(28px, env(safe-area-inset-bottom))); padding: 12px var(--edge) max(16px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 10px; background: var(--bg); box-shadow: 0 -10px 14px -4px var(--bg); }
-.bar .big { flex: 1; }
+.bar .big { flex: 1; padding-inline: 12px; white-space: nowrap; }
 .next { flex: 1; text-align: center; font-weight: 600; font-size: 1.1rem; }
 .next .hint { display: block; font-weight: 400; }
 .music { display: flex; }
@@ -94,7 +96,57 @@ h1 { font-size: clamp(2rem, 9vw, 2.6rem); }
 .gap .tile { flex: 1; min-height: 44px; padding-block: 1px; }
 .unknown { background: var(--red); color: #fff6e0; }
 .fresh { box-shadow: 0 0 0 5px var(--ink); animation: verdict .45s 1.2s cubic-bezier(.3, 1.6, .5, 1) backwards; }
-.missed { background: transparent; color: inherit; box-shadow: inset 0 0 0 2px var(--red); animation: verdict .45s 1.2s cubic-bezier(.3, 1.6, .5, 1) backwards; }
-.missed .who { text-decoration: line-through; text-decoration-thickness: 2px; }
-.missed b { background: var(--red); }
-@media (prefers-reduced-motion: reduce) { .card-turn > div, .verdict, .fresh, .missed { animation: none; } }
+.wrong { background: transparent; color: inherit; box-shadow: inset 0 0 0 2px var(--red); animation: verdict .45s 1.2s cubic-bezier(.3, 1.6, .5, 1) backwards; }
+.wrong .who { text-decoration: line-through; text-decoration-thickness: 2px; }
+.wrong b { background: var(--red); }
+
+/* Gra na punkty: wszyscy odpowiadają naraz */
+/* Ukryty tekst jest ustawiony względem tabliczki. Inaczej wystaje poza przewijany pasek i poszerza całą stronę. */
+.chip { position: relative; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 6px 0 14px; border-radius: 22px; background: var(--panel); font-weight: 600; white-space: nowrap; }
+.chip .icon { width: 20px; height: 20px; margin-right: -2px; }
+.chip.done { background: var(--accent); color: var(--on-accent); }
+.count { font-weight: 600; }
+.clock { justify-self: stretch; height: 14px; margin-top: 10px; border-radius: 7px; overflow: hidden; background: color-mix(in srgb, var(--ink) 16%, transparent); }
+.clock i { display: block; height: 100%; border-radius: 7px; background: var(--red); transform-origin: left; animation: drain linear forwards; }
+@keyframes drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.answers { display: grid; gap: 10px; }
+.answers button { width: 100%; min-height: 68px; padding: 8px 20px; border-color: transparent; border-radius: 20px; background: var(--panel); text-align: left; justify-content: flex-start; font-weight: 400; }
+.answers .who > * { white-space: normal; overflow-wrap: anywhere; }
+.answers button:disabled { opacity: 1; }
+.answers button:disabled:not([aria-pressed='true']) .who { opacity: .55; }
+.answers [aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
+.answers [aria-pressed='true'] .hint { color: inherit; }
+.score { flex: none; font: 900 1.35rem/1 var(--display); }
+.ranking .best { background: var(--accent); color: var(--on-accent); }
+.ranking .best .hint { color: inherit; }
+.ranking li { padding-right: 18px; }
+/* „Who sampled?”: zegar zostaje na górze, a podpowiedzi zasłaniają to, co pod polem, więc nic nie skacze */
+.timer { position: sticky; top: 0; z-index: 3; margin: 0 calc(-1 * var(--edge)); padding: max(8px, env(safe-area-inset-top)) var(--edge) 8px; display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 12px; background: var(--bg); }
+.timer .clock { margin: 0; }
+.timer b { min-width: 3.2ch; text-align: right; font: 900 1.35rem/1 var(--display); }
+.timer .hurry { animation: hurry .3s 5 alternate; }
+@keyframes hurry { to { transform: scale(1.3); } }
+.board:has(.timer) { gap: 10px; }
+.board:has(.timer) h1 { font-size: 1.8rem; }
+.guess { display: grid; gap: 10px; }
+.guess .field { gap: 2px; }
+.pick { position: relative; scroll-margin-top: 46px; }
+.guess input[type='text'] { min-height: 52px; font-weight: 600; }
+.found { position: absolute; z-index: 4; inset: calc(100% + 6px) 0 auto; margin: 0; padding: 4px; list-style: none; border-radius: 18px; background: var(--input); box-shadow: 0 0 0 2px var(--field), 0 10px 24px rgb(0 0 0 / .3); }
+.found button { width: 100%; min-height: 48px; padding: 6px 12px; border-color: transparent; border-radius: 14px; background: none; text-align: left; justify-content: flex-start; font-weight: 400; line-height: 1.2; overflow-wrap: anywhere; }
+.year { display: grid; }
+.year div { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.year output { min-width: 5ch; text-align: center; font: 900 2.2rem/1 var(--display); }
+.year .round { background: var(--panel); }
+.year input { --thumb: var(--red); appearance: none; -webkit-appearance: none; min-height: 40px !important; height: 40px; margin: 0; padding: 0 !important; border: 0 !important; background: none !important; cursor: pointer; }
+.year .unset { --thumb: var(--field); }
+.year input::-webkit-slider-runnable-track { height: 14px; border-radius: 7px; background: color-mix(in srgb, var(--ink) 16%, transparent); }
+.year input::-moz-range-track { height: 14px; border-radius: 7px; background: color-mix(in srgb, var(--ink) 16%, transparent); }
+.year input::-webkit-slider-thumb { -webkit-appearance: none; width: 36px; height: 36px; margin-top: -11px; border: 3px solid var(--bg); border-radius: 50%; background: var(--thumb); }
+.year input::-moz-range-thumb { box-sizing: border-box; width: 36px; height: 36px; border: 3px solid var(--bg); border-radius: 50%; background: var(--thumb); }
+div.verdict { display: grid; gap: 6px; }
+.guesses li { padding-block: 10px; }
+.parts { display: flex; flex-wrap: wrap; gap: 0 14px; }
+.parts > * { overflow-wrap: anywhere; min-width: 0; }
+.parts .miss { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 2px; }
+@media (prefers-reduced-motion: reduce) { .card-turn > div, .verdict, .fresh, .wrong, .hurry { animation: none; } }

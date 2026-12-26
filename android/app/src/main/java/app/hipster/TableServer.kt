@@ -76,7 +76,10 @@ class TableServer(
     private class Request(val method: String, val path: String, val query: String, val headers: Map<String, String>, val body: String)
 
     /** Jedno polecenie gracza. Pola, których dany ruch nie używa, są puste. */
-    private class Move(val type: String?, val name: String?, val id: Int?, val gap: Int?, val game: String?, val goal: Int?)
+    private class Move(
+        val type: String?, val name: String?, val id: Int?, val gap: Int?, val game: String?, val goal: Int?, val mode: String?, val rounds: Int?,
+        val round: Int?, val choice: Int?, val artist: String?, val album: String?, val year: Int?, val done: Boolean?,
+    )
     private class Joined(val key: String)
     private class Failure(val error: String)
 
@@ -94,6 +97,10 @@ class TableServer(
             try {
                 when {
                     request.method == "GET" && request.path == "/stan" -> state(client, request)
+                    request.method == "GET" && request.path == "/podpowiedzi" -> {
+                        player(request)
+                        client.answer("200 OK", table.hints())
+                    }
                     request.method == "POST" && request.path == "/ruch" -> client.answer("200 OK", move(request))
                     request.method == "GET" -> file(client, request.path)
                     else -> throw Rejected("405 Method Not Allowed", "Nie ma takiego polecenia.")
@@ -142,12 +149,20 @@ class TableServer(
             "library" -> table.openLibrary(key)
             "pick" -> table.pick(key, need(move.game))
             "goal" -> table.setGoal(key, need(move.goal))
+            "mode" -> table.setMode(key, need(Mode.entries.find { it.name == move.mode }))
+            "rounds" -> table.setRounds(key, need(move.rounds))
             "start" -> table.start(key)
             "again" -> table.again(key)
             "draw" -> table.draw(key)
             "aim" -> table.aim(key, need(move.gap))
             "place" -> table.place(key, need(move.gap))
             "skip" -> table.skip(key)
+            "answer" -> table.answer(key, need(move.round), need(move.choice))
+            "guess" -> table.guess(key, need(move.round), Guess(move.artist.orEmpty(), move.album.orEmpty(), move.year), move.done == true)
+            "drop" -> table.drop(key, need(move.round), gone = true)
+            "keep" -> table.drop(key, need(move.round), gone = false)
+            "next" -> table.next(key, need(move.round))
+            "hold" -> table.hold(key, need(move.round))
             "toggle" -> table.toggleMusic(key)
             "restart" -> table.restartMusic(key)
             else -> need(null)

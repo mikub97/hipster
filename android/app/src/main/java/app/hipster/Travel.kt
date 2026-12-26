@@ -32,7 +32,9 @@ class Travel(private val context: Context, private val game: Game, private val f
         }
     }
     private val games = PublicGames(File(context.filesDir, "gry"))
+    private val samples = Samples(File(context.filesDir, "gry"))
     private val main = Handler(Looper.getMainLooper())
+    private val tick = Runnable { table.tick() }
     private val downloads = Executors.newSingleThreadExecutor { Thread(it, "stol-gry").apply { isDaemon = true } }
     private val clock = Executors.newSingleThreadScheduledExecutor { Thread(it, "stol-adres").apply { isDaemon = true } }
 
@@ -78,28 +80,43 @@ class Travel(private val context: Context, private val game: Game, private val f
 
     // Prośby stołu. Silnik gry działa w głównym wątku, a pobieranie poza nim.
 
-    override fun play(trackId: String) = onMain { game.play("spotify:track:$trackId") }
+    override fun play(trackId: String, whole: Boolean, from: Long?) = onMain { game.play("spotify:track:$trackId", whole, from) }
     override fun toggle() = onMain(game::toggle)
     override fun restart() = onMain(game::restart)
     override fun silence() = onMain(game::nextCard)
 
-    override fun loadLibrary() = download { table.showLibrary(games.list()) }
+    override fun wake(ms: Long?) {
+        main.removeCallbacks(tick)
+        if (ms != null) main.postDelayed(tick, ms)
+    }
 
-    override fun loadGame(id: String) = download {
+    override fun loadLibrary() = download(table::libraryFailed) { table.showLibrary(games.list()) }
+
+    override fun loadGame(id: String) = download(table::libraryFailed) {
         val (info, songs) = games.load(id)
         table.useGame(info, songs)
+    }
+
+    override fun loadSamples() = download(table::samplesFailed) { table.useSamples(samples.load()) }
+
+    override fun dropPair(id: String, gone: Boolean) = download({}) {
+        try {
+            samples.drop(id, gone)
+        } catch (_: IOException) {
+            // Brak miejsca w telefonie. Para wypada tylko z tej gry.
+        }
     }
 
     private fun onMain(action: () -> Unit) {
         main.post(action)
     }
 
-    private fun download(action: () -> Unit) = try {
+    private fun download(failed: (String) -> Unit, action: () -> Unit) = try {
         downloads.execute {
             try {
                 action()
             } catch (error: NoGame) {
-                table.libraryFailed(error.message!!)
+                failed(error.message!!)
             }
         }
     } catch (_: RejectedExecutionException) {

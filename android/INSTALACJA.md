@@ -11,19 +11,21 @@ Potrzebujesz telefonu z Androidem 9 lub nowszym, aplikacji Spotify i konta Spoti
 
 ## Gra w podróży, bez kart
 
-Telefon z apką jest DJ-em. Pozostali niczego nie instalują, bo grają w przeglądarce.
+Telefon z apką jest DJ-em. Pozostali niczego nie instalują, bo grają w przeglądarce. W aucie kierowca nie gra.
 
 1. Połączcie wszystkie telefony z tą samą siecią Wi-Fi. Gdy jej nie ma, włącz hotspot w telefonie DJ-a i połączcie z nim pozostałe.
 2. Na telefonie DJ-a naciśnij „Gra w podróży, bez kart”. Jeśli apka poprosi o dostęp do urządzeń w pobliżu, zezwól.
-3. Wpisz imię i wybierz grę. Na ekranie pojawi się kod.
+3. Wpisz imię i wybierz, w co gracie: „Oś czasu”, „Jaka to melodia?” albo „Who sampled?”. Na ekranie pojawi się kod.
 4. Pozostali skanują kod zwykłym aparatem, otwierają link i wpisują imię.
 5. Naciśnij „Zaczynamy”.
+
+W „Who sampled?” trafił się zły utwór? Gdy odpowiedź jest już odsłonięta, DJ może nacisnąć „Wyrzuć tę parę” i ten utwór nie wróci na jego telefonie.
 
 Gdy coś nie działa:
 
 - **Link się nie otwiera.** Sprawdź, czy oba telefony są w tej samej sieci. Niektóre publiczne sieci Wi-Fi nie pozwalają telefonom się łączyć, wtedy użyjcie hotspotu.
 - **Gracze widzą „Czekam na telefon DJ-a”.** Hipster musi być na ekranie DJ-a. Wróć do niego, a gra ruszy dalej.
-- **Zmieniliście sieć w trakcie gry.** Pokaż kod jeszcze raz. Kto go zeskanuje i wpisze to samo imię, wróci do swoich kart.
+- **Zmieniliście sieć w trakcie gry.** Pokaż kod jeszcze raz. Kto go zeskanuje i wpisze to samo imię, wróci do swoich kart i punktów.
 - **Ktoś się spóźnił.** Na telefonie DJ-a naciśnij „Pokaż kod do dołączenia”. Link jest na dole ekranu, gdy DJ akurat nie układa swojej karty.
 - **Apka się zamknęła.** Otwórz ją, naciśnij „Gra w podróży, bez kart”, a potem „Wróć do gry”. Gracze wrócą sami. Przerwana gra czeka dobę.
 

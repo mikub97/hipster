@@ -2,6 +2,7 @@ package app.hipster
 
 import java.io.File
 import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 import kotlin.random.Random
 
@@ -15,7 +16,14 @@ fun main(args: Array<String>) {
     lateinit var table: Table
     fun soon(ms: Long, action: () -> Unit) { later.schedule(action, ms, TimeUnit.MILLISECONDS) }
     val phone = object : HostPhone {
-        override fun play(trackId: String) = soon(400) { table.music = Music.PLAYING }
+        private var waking: ScheduledFuture<*>? = null
+        override fun wake(ms: Long?) {
+            waking?.cancel(false)
+            waking = ms?.let { later.schedule({ table.tick() }, it, TimeUnit.MILLISECONDS) }
+        }
+        override fun play(trackId: String, whole: Boolean, from: Long?) = soon(400) { table.music = Music.PLAYING }
+        override fun loadSamples() = soon(600) { table.useSamples(inventedSamples()) }
+        override fun dropPair(id: String, gone: Boolean) = Unit
         override fun toggle() = soon(50) { table.music = if (table.music == Music.PLAYING) Music.PAUSED else Music.PLAYING }
         override fun restart() = play("")
         override fun silence() = soon(50) { table.music = Music.NONE }
@@ -33,6 +41,15 @@ fun main(args: Array<String>) {
     Thread.currentThread().join()
 }
 
-private val ARTISTS = listOf("Broda", "Wąs i Spółka", "Rogowe Oprawki", "Orkiestra Reprezentacyjna Kawiarni pod Zegarem", "Igła w Rowku", "Adapter")
+private val ARTISTS = listOf("Broda", "Wąs i Spółka", "Rogowe Oprawki", "Orkiestra Reprezentacyjna Kawiarni pod Zegarem", "Igła w Rowku", "Adapter",
+    "Fajka", "Trzy Swetry", "Kapela z Trzeciego Piętra bez Windy", "Gramofon", "Szalik", "Kwiaciarnia Nocna", "Rower")
 private val TITLES = listOf("Winyl w kieszeni", "Kawa o północy", "Sweter po dziadku", "Ostatni tramwaj", "Pocztówka z molo", "Piosenka o tym, że tytuł bywa naprawdę bardzo długi - wersja z koncertu", "Neon")
+private val ALBUMS = listOf("Pierwszy nakład", "Drugie bicie", "Kawa i rymy", "Broda na bicie: opowieści z osiedla przy torach", "Trzaski", "Pętla", "Nocny autobus", "Wosk", "Cztery ściany", "Blok 7", "Kasety", "Bit z piwnicy")
+private fun inventedSamples(): SampleList {
+    val pairs = (0 until 12).map { index ->
+        val rapper = "Raper ${ARTISTS[index]}"
+        Sample(invented(index, 1965 + index), 5_000, Song("hh$index", rapper, TITLES[(index + 3) % TITLES.size], 1994 + index * 2), 0, listOf(rapper), listOf(ALBUMS[index]))
+    }
+    return SampleList(pairs, Hints((pairs.map { it.artists.first() } + ARTISTS.map { "MC $it" }).sorted(), (ALBUMS + ALBUMS.map { "$it 2" }).sorted()))
+}
 private fun invented(index: Int, year: Int) = Song("$index", ARTISTS[index % ARTISTS.size], TITLES[index % TITLES.size], year)

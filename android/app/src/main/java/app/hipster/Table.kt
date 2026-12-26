@@ -16,11 +16,16 @@ data class GameInfo(val id: String, val name: String, val count: Int)
 /** Gry do wyboru. [offline] oznacza, że nie ma internetu i widać tylko te pobrane wcześniej. */
 data class Library(val games: List<GameInfo> = emptyList(), val loading: Boolean = false, val offline: Boolean = false, val problem: String? = null)
 
-data class Seat(val id: Int, val name: String, val isHost: Boolean, val away: Boolean, val cards: List<SongView>)
+data class Seat(val id: Int, val name: String, val isHost: Boolean, val away: Boolean, val cards: List<SongView>, val points: Int)
 
 /** Ostatnio położona karta. Gdy pasuje, jest już na osi gracza, na miejscu [gap]. */
 data class Reveal(val player: Int, val gap: Int, val fits: Boolean, val card: SongView)
 
+/** Pary do „Who sampled?” z punktu widzenia DJ-a. */
+data class PairsView(val count: Int = 0, val loading: Boolean = false, val problem: String? = null)
+
+/** AXIS to układanie kart na osi czasu po kolei, MELODY to „Jaka to melodia?”, a SAMPLED „Who sampled?”. W [rounds] są długości gry do wyboru. */
+enum class Mode(val rounds: List<Int>) { AXIS(emptyList()), MELODY(listOf(10, 20)), SAMPLED(listOf(5, 10)) }
 enum class Phase { LOBBY, GAME, OVER }
 enum class Music { NONE, LOADING, PLAYING, PAUSED, ENDED, FAILED }
 
@@ -36,7 +41,13 @@ data class TableView(
     /** Gry do wyboru. Tylko dla DJ-a. */
     val library: Library?,
     val game: GameInfo?,
+    val mode: Mode,
+    /** Tyle kart na osi wygrywa. */
     val goal: Int,
+    /** Tyle rund ma gra na punkty. */
+    val rounds: Int,
+    /** Tylko dla DJ-a. */
+    val pairs: PairsView?,
     val phase: Phase,
     val players: List<Seat>,
     /** Czyja kolej. */
@@ -52,6 +63,8 @@ data class TableView(
     val left: Int,
     val music: Music,
     val winners: List<Int>,
+    /** Tylko w grze na punkty. */
+    val quiz: QuizView?,
 )
 
 /** Stan stołu do wznowienia gry. Zawiera odpowiedzi i klucze graczy, więc zostaje w telefonie DJ-a. */
@@ -62,7 +75,9 @@ data class SavedTable(
     val game: GameInfo?,
     val deck: List<Song>,
     val rest: List<Song>,
+    val mode: Mode,
     val goal: Int,
+    val rounds: Int,
     val phase: Phase,
     val turn: Int?,
     val song: Song?,
@@ -70,22 +85,38 @@ data class SavedTable(
     val reveal: Reveal?,
     val round: Int,
     val winners: List<Int>,
+    val quiz: SavedQuiz?,
+    val samples: SampleList?,
+    val pairsLeft: List<String>,
 )
 
 data class SavedPlayer(val id: Int, val key: String, val name: String, val cards: List<Song>)
 
 /** To, o co stół prosi telefon DJ-a. Żadne z tych poleceń nie czeka na wynik. */
 interface HostPhone {
-    fun play(trackId: String)
+    /**
+     * Z [whole] utwór gra dalej, niż każą ustawienia apki, bo długości rundy pilnuje stół.
+     * [from] to miejsce w utworze w milisekundach, a bez niego decydują ustawienia.
+     */
+    fun play(trackId: String, whole: Boolean = false, from: Long? = null)
     fun toggle()
     fun restart()
     fun silence()
+
+    /** Za [ms] milisekund woła [Table.tick]. Zastępuje wcześniejszą prośbę, a null ją odwołuje. */
+    fun wake(ms: Long?)
 
     /** Wynik trafia do [Table.showLibrary] albo [Table.libraryFailed]. */
     fun loadLibrary()
 
     /** Wynik trafia do [Table.useGame] albo [Table.libraryFailed]. */
     fun loadGame(id: String)
+
+    /** Wynik trafia do [Table.useSamples] albo [Table.samplesFailed]. */
+    fun loadSamples()
+
+    /** Pamięta, że ta para ma się już nie pojawiać, albo z [gone] równym false przywraca ją. */
+    fun dropPair(id: String, gone: Boolean)
 }
 
 /** Ruch, którego nie wolno zrobić. Treść jest dla gracza. */
@@ -125,7 +156,15 @@ class Table(
     private var library = Library()
     private var game: GameInfo? = null
     private var deck = emptyList<Song>()
+    private var mode = Mode.AXIS
     private var goal = GOALS.first()
+    private var rounds = Mode.MELODY.rounds.first()
+    private var quiz: Quiz<*>? = null
+    private var samples: SampleList? = null
+    private var pairs = PairsView()
+
+    /** Pary, których jeszcze nikt nie słyszał. */
+    private val pairsLeft = mutableListOf<Sample>()
 
     /** Karty, których jeszcze nikt nie słyszał. Zostają na następną partię, żeby utwory się nie powtarzały. */
     private val rest = mutableListOf<Song>()
@@ -151,6 +190,8 @@ class Table(
         set(value) = lock.withLock {
             if (value != field) {
                 field = value
+                quiz?.musicChanged(value)
+                if (quiz != null) planWake()
                 bump()
             }
         }
@@ -164,7 +205,12 @@ class Table(
             game = saved.game
             deck = saved.deck
             rest += saved.rest
+            mode = saved.mode
             goal = saved.goal
+            rounds = saved.rounds
+            quiz = saved.quiz?.let { newQuiz(it.rounds, it) }
+            samples = saved.samples
+            saved.samples?.pairs?.filterTo(pairsLeft) { it.id in saved.pairsLeft }
             phase = saved.phase
             turn = players.find { it.id == saved.turn }
             song = saved.song
@@ -177,13 +223,14 @@ class Table(
 
     fun save(): SavedTable = lock.withLock {
         SavedTable(
-            version, players.map { SavedPlayer(it.id, it.key, it.name, it.cards.toList()) }, nextId, game, deck, rest.toList(), goal,
-            phase, turn?.id, song, gap, reveal, round, winners,
+            version, players.map { SavedPlayer(it.id, it.key, it.name, it.cards.toList()) }, nextId, game, deck, rest.toList(), mode, goal, rounds,
+            phase, turn?.id, song, gap, reveal, round, winners, quiz?.save(), samples, pairsLeft.map(Sample::id),
         )
     }
 
-    /** Po wznowieniu muzyka już nie gra, więc wylosowany utwór zaczyna się od początku. */
+    /** Po wznowieniu muzyka już nie gra, więc wylosowany utwór zaczyna się od początku, a w grze na punkty rusza następny. */
     fun resume(): Unit = lock.withLock {
+        if (quiz != null && phase == Phase.GAME) return nextRound()
         val card = song ?: return
         music = Music.LOADING
         phone.play(card.id)
@@ -200,17 +247,21 @@ class Table(
             invite = if (isHost) invite else null,
             library = if (isHost) library else null,
             game = game,
+            mode = mode,
             goal = goal,
+            rounds = rounds,
+            pairs = if (isHost) pairs.copy(count = samples?.pairs?.size ?: 0) else null,
             phase = phase,
-            players = players.map { Seat(it.id, it.name, it.key == hostKey, it.away, it.cards.map(Song::shown)) },
+            players = players.map { Seat(it.id, it.name, it.key == hostKey, it.away, it.cards.map(Song::shown), quiz?.pointsOf(it.id) ?: 0) },
             turn = turn?.id,
             listening = song != null,
             gap = gap,
             reveal = reveal,
-            round = round,
-            left = rest.size,
+            round = quiz?.round ?: round,
+            left = if (quiz is Sampled) pairsLeft.size else rest.size,
             music = music,
             winners = winners,
+            quiz = quiz?.view(find(key)?.id),
         )
     }
 
@@ -239,7 +290,10 @@ class Table(
     private fun checkAway() {
         val gone = players.filter { it.away != (it.watching == 0 && now() - it.seenAt > AWAY_MS) }
         gone.forEach { it.away = !it.away }
-        if (gone.isNotEmpty()) bump()
+        if (gone.isEmpty()) return
+        // Być może runda czekała już tylko na kogoś, kto stracił połączenie.
+        revealWhenReady()
+        bump()
     }
 
     // Miejsca przy stole
@@ -268,11 +322,11 @@ class Table(
             return known.key
         }
         if (players.size == MAX_PLAYERS) throw Refused("Przy stole jest już $MAX_PLAYERS osób.")
-        if (phase == Phase.GAME && rest.isEmpty()) throw Refused("Karty się skończyły. Dosiądź się do następnej partii.")
+        if (phase == Phase.GAME && quiz == null && rest.isEmpty()) throw Refused("Karty się skończyły. Dosiądź się do następnej partii.")
         val player = Player(nextId++, if (key == hostKey) hostKey else newKey(), name)
         player.seenAt = now()
-        // Spóźniony gracz też zaczyna od jednej karty i jest ostatni w kolejce.
-        if (phase == Phase.GAME) player.cards += take()
+        // Spóźniony gracz też zaczyna od jednej karty i jest ostatni w kolejce. W grze na punkty wchodzi od następnej rundy.
+        if (phase == Phase.GAME && quiz == null) player.cards += take()
         players += player
         bump()
         return player.key
@@ -285,6 +339,8 @@ class Table(
         if (player.key == hostKey) throw Refused("DJ musi zostać przy stole.")
         if (turn === player) pass()
         players -= player
+        quiz?.forget(id)
+        revealWhenReady()
         bump()
     }
 
@@ -344,12 +400,50 @@ class Table(
         bump()
     }
 
+    fun setMode(key: String?, next: Mode): Unit = lock.withLock {
+        host(key)
+        if (phase != Phase.LOBBY) return
+        // Każda gra na punkty zaczyna od swojej krótszej wersji.
+        if (next != mode && next != Mode.AXIS) rounds = next.rounds.first()
+        mode = next
+        if (next == Mode.SAMPLED && samples == null && !pairs.loading) {
+            pairs = PairsView(loading = true)
+            phone.loadSamples()
+        }
+        bump()
+    }
+
+    fun setRounds(key: String?, count: Int): Unit = lock.withLock {
+        host(key)
+        if (phase != Phase.LOBBY || count !in mode.rounds) return
+        rounds = count
+        bump()
+    }
+
+    fun useSamples(list: SampleList): Unit = lock.withLock {
+        pairs = PairsView()
+        samples = list
+        pairsLeft.clear()
+        bump()
+    }
+
+    /** Pobieranie się nie udało. Ponowny wybór trybu próbuje jeszcze raz. */
+    fun samplesFailed(problem: String): Unit = lock.withLock {
+        pairs = PairsView(problem = problem)
+        bump()
+    }
+
+    /** Podpowiedzi przy wpisywaniu. Są te same przez całą grę, więc telefony pobierają je raz. */
+    fun hints(): Hints = lock.withLock { samples?.hints ?: Hints() }
+
     // Rozgrywka
 
     fun start(key: String?): Unit = lock.withLock {
         host(key)
         if (phase != Phase.LOBBY) return
+        if (mode == Mode.SAMPLED) return startSampled()
         if (game == null) throw Refused("Najpierw wybierz grę.")
+        if (mode == Mode.MELODY) return startMelody()
         if (deck.size <= players.size) throw Refused("Ta gra ma za mało kart dla tylu osób.")
         if (rest.size < players.size * goal) {
             rest.clear()
@@ -372,6 +466,8 @@ class Table(
         if (phase == Phase.LOBBY) return
         phase = Phase.LOBBY
         turn = null
+        quiz = null
+        planWake()
         clearCard()
         winners = emptyList()
         players.forEach { it.cards.clear() }
@@ -416,13 +512,14 @@ class Table(
     /** Kolej przechodzi na następną osobę, np. gdy ta odeszła od telefonu. */
     fun skip(key: String?): Unit = lock.withLock {
         host(key)
-        if (phase != Phase.GAME) return
+        if (phase != Phase.GAME || quiz != null) return
         pass()
         bump()
     }
 
-    /** Spotify nie zagrało utworu, więc DJ bierze dla tej samej osoby inną kartę. */
+    /** Spotify nie zagrało utworu, więc DJ bierze inny: dla tej samej osoby albo do tej samej rundy. */
     fun replaceSong(): Unit = lock.withLock {
+        if (quiz?.asking == true) return putOn(null)
         if (song == null) return phone.silence()
         playNext()
     }
@@ -435,6 +532,150 @@ class Table(
         val player = find(key)
         if (key == hostKey || player != null && (player === turn || player.id == reveal?.player)) action()
     }
+
+    // Gra na punkty
+
+    private fun startMelody() {
+        if (!Question.enough(deck)) throw Refused("Ta gra ma za mało utworów różnych wykonawców.")
+        if (rest.size < rounds) {
+            rest.clear()
+            rest += deck
+        }
+        startQuiz()
+    }
+
+    private fun startSampled() {
+        val list = samples ?: throw Refused("Utwory jeszcze się nie wczytały.")
+        if (pairsLeft.size < rounds) {
+            pairsLeft.clear()
+            pairsLeft += list.pairs
+        }
+        if (pairsLeft.isEmpty()) throw Refused("Nie ma już utworów do tej gry, bo wszystkie są wyrzucone.")
+        startQuiz()
+    }
+
+    private fun startQuiz() {
+        players.forEach { it.cards.clear() }
+        clearCard()
+        winners = emptyList()
+        phase = Phase.GAME
+        quiz = newQuiz(rounds)
+        nextRound()
+    }
+
+    private fun newQuiz(rounds: Int, saved: SavedQuiz? = null) = if (mode == Mode.SAMPLED) Sampled(rounds, now, saved) else Melody(rounds, now, saved)
+
+    /** Odpowiedź w „Jaka to melodia?” w rundzie [forRound]. Zmienić się jej nie da. */
+    fun answer(key: String?, forRound: Int, choice: Int): Unit = lock.withLock {
+        val player = find(key) ?: return
+        if (phase != Phase.GAME || (quiz as? Melody)?.answer(player.id, forRound, choice) != true) return
+        answered()
+    }
+
+    /** To, co gracz wpisał w „Who sampled?”. Z [done] skończył i nic już nie zmieni. */
+    fun guess(key: String?, forRound: Int, typed: Guess, done: Boolean): Unit = lock.withLock {
+        val player = find(key) ?: return
+        // Dopóki ktoś tylko pisze, inni nie mają czego oglądać.
+        if (phase != Phase.GAME || (quiz as? Sampled)?.guess(player.id, forRound, typed, done) != true) return
+        answered()
+    }
+
+    private fun answered() {
+        revealWhenReady()
+        planWake()
+        bump()
+    }
+
+    /** DJ wyrzuca odsłoniętą parę na dobre albo z [gone] równym false zmienia zdanie. */
+    fun drop(key: String?, forRound: Int, gone: Boolean): Unit = lock.withLock {
+        host(key)
+        val current = quiz as? Sampled ?: return
+        val pair = current.pair ?: return
+        if (current.asking || forRound != current.round || current.dropped == gone) return
+        current.dropped = gone
+        samples = samples?.let { it.copy(pairs = if (gone) it.pairs - pair else it.pairs + pair) }
+        phone.dropPair(pair.id, gone)
+        bump()
+    }
+
+    /** DJ nie czeka, aż następny utwór ruszy sam. Powtórzone dotknięcie nie przeskakuje dwóch. */
+    fun next(key: String?, forRound: Int): Unit = lock.withLock {
+        host(key)
+        val current = quiz ?: return
+        if (phase == Phase.GAME && !current.asking && forRound == current.round) nextRound()
+    }
+
+    /** DJ zatrzymuje odliczanie do następnego utworu. */
+    fun hold(key: String?, forRound: Int): Unit = lock.withLock {
+        host(key)
+        val current = quiz ?: return
+        if (current.asking || forRound != current.round) return
+        current.hold()
+        planWake()
+        bump()
+    }
+
+    /** Woła telefon DJ-a o porze podanej w [HostPhone.wake]: minął czas na odpowiedź albo na obejrzenie karty. */
+    fun tick(): Unit = lock.withLock {
+        val current = quiz ?: return
+        if (phase != Phase.GAME) return
+        if (current.wait() != 0L) return planWake()
+        if (!current.asking) return nextRound()
+        showAnswer(current)
+        bump()
+    }
+
+    private fun revealWhenReady() {
+        val current = quiz ?: return
+        if (phase != Phase.GAME || !current.asking || !current.everyoneAnswered(players.filter { !it.away }.map { it.id })) return
+        showAnswer(current)
+    }
+
+    private fun showAnswer(current: Quiz<*>) {
+        current.reveal()
+        val pair = (current as? Sampled)?.pair
+        // Po odsłonięciu wchodzi hiphopowy utwór, żeby było słychać sampel.
+        if (pair != null) turnOn(pair.song, pair.songFrom)
+        planWake()
+    }
+
+    private fun nextRound() {
+        val current = quiz ?: return
+        val more = if (current is Sampled) pairsLeft.isNotEmpty() else rest.isNotEmpty()
+        if (!current.isLast && more) return putOn(players.map(Player::id))
+        val most = players.maxOf { current.pointsOf(it.id) }
+        finish(if (most == 0) emptyList() else players.filter { current.pointsOf(it.id) == most })
+        planWake()
+        bump()
+    }
+
+    /** Losuje utwór i włącza go na telefonie DJ-a. Bez [answering] to ta sama runda, tylko z innym utworem. */
+    private fun putOn(answering: List<Int>?) {
+        when (val current = quiz) {
+            is Melody -> {
+                if (rest.isEmpty()) rest += deck
+                val next = take()
+                current.ask(Question.of(next, deck, random), answering)
+                turnOn(next)
+            }
+            is Sampled -> {
+                if (pairsLeft.isEmpty()) pairsLeft += samples?.pairs.orEmpty()
+                val next = pairsLeft.random(random).also(pairsLeft::remove)
+                current.ask(next, answering)
+                turnOn(next.original, next.originalFrom)
+            }
+            null -> return
+        }
+        planWake()
+        bump()
+    }
+
+    private fun turnOn(song: Song, from: Long? = null) {
+        music = Music.LOADING
+        phone.play(song.id, whole = true, from)
+    }
+
+    private fun planWake() = phone.wake(if (phase == Phase.GAME) quiz?.wait() else null)
 
     private fun playNext() {
         if (rest.isEmpty()) {

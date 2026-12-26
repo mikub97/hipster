@@ -17,12 +17,17 @@ private const val HOST = "klucz-dj"
 /** Zapisuje, o co prosi stół. */
 class FakePhone : HostPhone {
     val commands = mutableListOf<String>()
-    override fun play(trackId: String) { commands += "play $trackId" }
+    var wake: Long? = null
+    var from: Long? = null
+    override fun play(trackId: String, whole: Boolean, from: Long?) { commands += "play $trackId"; this.from = from }
+    override fun wake(ms: Long?) { wake = ms }
     override fun toggle() { commands += "toggle" }
     override fun restart() { commands += "restart" }
     override fun silence() { commands += "silence" }
     override fun loadLibrary() { commands += "library" }
     override fun loadGame(id: String) { commands += "load $id" }
+    override fun loadSamples() { commands += "samples" }
+    override fun dropPair(id: String, gone: Boolean) { commands += (if (gone) "drop " else "keep ") + id }
 }
 
 /** Zmyślone karty: tytuł zawiera rok, więc łatwo sprawdzić, czy nic nie wycieka. */

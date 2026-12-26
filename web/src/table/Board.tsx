@@ -8,10 +8,10 @@ import { Axis } from './Axis'
 import type { Seat, Song, TableView } from './link'
 import type { Send } from './Lobby'
 
-const MUSIC = { NONE: '', LOADING: 'Wczytuję utwór…', PLAYING: 'Utwór gra', PAUSED: 'Pauza', ENDED: 'Koniec utworu', FAILED: 'Muzyka nie gra. DJ to naprawia.' }
+export const MUSIC = { NONE: '', LOADING: 'Wczytuję utwór…', PLAYING: 'Utwór gra', PAUSED: 'Pauza', ENDED: 'Koniec utworu', FAILED: 'Muzyka nie gra. DJ to naprawia.' }
 
 /** Karta, która odwraca się u wszystkich w tej samej chwili. */
-const Flip = ({ card }: { card: Song }) => (
+export const Flip = ({ card }: { card: Song }) => (
   <div class="card-turn">
     <div>
       <svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="13" /><path transform="translate(50 36) scale(.27)" d={MOUSTACHE} /></svg>
@@ -121,13 +121,14 @@ function Answer({ view }: { view: TableView }) {
   )
 }
 
-function Controls({ view, send }: { view: TableView; send: Send }) {
+/** Bez onlyPause jest też „Od początku”. W grze na czas nie miałoby sensu. */
+export function Controls({ view, send, onlyPause }: { view: TableView; send: Send; onlyPause?: boolean }) {
   const playing = view.music === 'PLAYING'
   const stuck = view.music === 'LOADING' || view.music === 'FAILED'
   return (
     <span class="music">
       <button class="round" disabled={stuck} aria-label={playing ? 'Pauza' : 'Graj'} onClick={() => send({ type: 'toggle' })}><Icon name={playing ? 'pause' : 'play'} /></button>
-      <button class="round" disabled={stuck} aria-label="Od początku" onClick={() => send({ type: 'restart' })}><Icon name="undo" /></button>
+      {!onlyPause && <button class="round" disabled={stuck} aria-label="Od początku" onClick={() => send({ type: 'restart' })}><Icon name="undo" /></button>}
     </span>
   )
 }

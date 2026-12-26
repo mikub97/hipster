@@ -8,11 +8,11 @@ import java.io.IOException
 /** Przerwana gra. Ma ten sam kod i te same klucze co wcześniej, więc telefony graczy same wracają do stołu. */
 data class SavedGame(val format: Int, val code: String, val hostKey: String, val table: SavedTable) {
     /** Nazwa gry i wyniki, żeby DJ wiedział, do czego wraca. */
-    fun summary() = listOfNotNull(table.game?.name, table.players.joinToString { "${it.name} ${it.cards.size}" }).joinToString(": ")
+    fun summary() = listOfNotNull(if (table.mode == Mode.SAMPLED) "Who sampled?" else table.game?.name, table.players.joinToString { "${it.name} ${table.quiz?.run { points[it.id] ?: 0 } ?: it.cards.size}" }).joinToString(": ")
 
     companion object {
         /** Zwiększ po każdej zmianie w [SavedTable], bo starego zapisu nowa apka nie odczyta. */
-        const val FORMAT = 1
+        const val FORMAT = 3
     }
 }
 

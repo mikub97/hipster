@@ -22,15 +22,21 @@ Ten sam rok co na sąsiedniej karcie też jest dobry. Na krótszą grę umówcie
 
 ## Gra w podróży, bez kart
 
-W aucie, pociągu czy knajpie każdy układa oś czasu na swoim telefonie. Jeden telefon jest DJ-em: puszcza muzykę i pilnuje kolejki. Apkę i Spotify Premium musi mieć tylko DJ, pozostali grają w przeglądarce.
+W pociągu, knajpie albo na kanapie gracie na telefonach. Jeden telefon jest DJ-em: puszcza muzykę i pilnuje gry. Apkę i Spotify Premium musi mieć tylko DJ, pozostali grają w przeglądarce.
 
 1. Połączcie telefony z tą samą siecią Wi-Fi albo z hotspotem DJ-a.
-2. DJ otwiera Hipstera, naciska „Gra w podróży, bez kart” i wybiera jedną z gotowych gier.
+2. DJ otwiera Hipstera, naciska „Gra w podróży, bez kart” i wybiera, w co gracie.
 3. Pozostali skanują aparatem kod z ekranu DJ-a i wpisują imię. Potem DJ naciska „Zaczynamy”.
-4. W swojej kolejce naciśnij „Weź kartę”, posłuchaj, dotknij miejsca na osi i naciśnij „Tu kładę”. Odpowiedź pojawia się na wszystkich telefonach naraz.
 
-Zasady są te same co z kartami. Tytułu ani roku nie zna wcześniej nikt, także DJ.
+Do wyboru są trzy gry:
 
+- **Oś czasu.** Zasady jak z kartami, tylko każdy układa oś na swoim telefonie. W swojej kolejce naciśnij „Weź kartę”, posłuchaj, dotknij miejsca na osi i naciśnij „Tu kładę”.
+- **Jaka to melodia?** Wszyscy naraz wybierają tytuł spośród czterech. Za dobrą odpowiedź jest od 100 punktów na początku do 50 po 20 sekundach.
+- **Who sampled?** Gra oryginał, a Wy zgadujecie hiphopowy utwór, który wziął z niego sampel: wykonawcę (3 punkty), album (2) i rok albumu (3, a przy małej pomyłce mniej). Macie na to minutę, ale gdy ktoś skończy, reszta ma już najwyżej 20 sekund. Kto pierwszy wie wszystko, dostaje jeszcze 2 punkty.
+
+Odpowiedzi nie zna wcześniej nikt, także DJ.
+
+- **W aucie kierowca nie gra.** Niech DJ-em będzie pasażer.
 - **Hipster musi być na ekranie DJ-a.** Gdy DJ przejdzie do innej apki albo zablokuje telefon, gra czeka na jego powrót.
 - **W hotspocie** goście korzystają z internetu DJ-a.
 - **Telefony się nie widzą?** Niektóre publiczne sieci Wi-Fi to blokują. Użyjcie hotspotu.
@@ -44,7 +50,7 @@ Zasady są te same co z kartami. Tytułu ani roku nie zna wcześniej nikt, takż
 
 1. **Dodaj utwory** ze swoich playlist Spotify, z linków albo z pliku CSV. Zawartości cudzych playlist Spotify nie udostępnia, więc najpierw skopiuj taką do własnej.
 2. **Sprawdź lata.** Spotify podaje datę wydania płyty, więc remastery bywają za nowe. Strona porównuje lata z bazą MusicBrainz, a o niepewnych decydujesz Ty.
-3. **Zmniejsz grę**, jeśli kart jest za dużo. Zostanie mniej więcej tyle samo z każdego roku.
+3. **Zmniejsz grę**, jeśli kart jest za dużo. Zostanie mniej więcej tyle samo z każdego roku. Publiczna gra zostaje cała: powstaje z niej osobna, mniejsza kopia.
 4. **Pobierz PDF.**
 
 Tytuły i lata są na stronie domyślnie ukryte, żeby twórca też mógł grać. W pliku PDF już są, więc drukuj bez przeglądania.
@@ -137,7 +143,7 @@ Zbuduj planszę do gry w podróży, a potem apkę. Planszę buduj ponownie po ka
 ./gradlew -PtestBuildType=release testReleaseUnitTest assembleRelease
 ```
 
-Gotowy plik to `android/app/build/outputs/apk/release/app-release.apk`. Gry w podróży apka pobiera z repozytorium wpisanego w [PublicGames.kt](android/app/src/main/java/app/hipster/PublicGames.kt), więc zmień je na swoje `hipster-gry`.
+Gotowy plik to `android/app/build/outputs/apk/release/app-release.apk`. Gry w podróży apka pobiera z repozytorium wpisanego w [PublicGames.kt](android/app/src/main/java/app/hipster/PublicGames.kt), więc zmień je na swoje `hipster-gry`. Utwory do „Who sampled?” są tam w pliku `sample.json`, który trzeba ułożyć samemu.
 
 Przy nowej wersji:
 

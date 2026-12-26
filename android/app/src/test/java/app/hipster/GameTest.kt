@@ -379,6 +379,40 @@ class GameTest {
         }
     }
 
+    @Test fun `bez limitu z ustawien utwor gra do konca, a nastepny znowu go pilnuje`() {
+        settings = Settings(length = PlayLength.HALF_MINUTE)
+        game.play(A, whole = true)
+        timer.advance(60_000)
+        assertEquals(GameState.Playing, state)
+        timer.advance(DURATION)
+        assertEquals(GameState.Stopped(StopReason.END), state)
+        game.play(B)
+        timer.advance(31_000)
+        assertEquals(GameState.Stopped(StopReason.LIMIT), state)
+    }
+
+    @Test fun `podane miejsce startu jest wazniejsze niz ustawienia, a od poczatku wraca do niego`() {
+        settings = Settings(randomStart = true, length = PlayLength.HALF_MINUTE)
+        game.play(A, whole = true, from = 40_000)
+        timer.advance(300)
+        assertEquals(GameState.Playing, state)
+        assertEquals("seek 40000", spotify.commands.last())
+        timer.advance(50_000)
+        game.restart()
+        assertEquals("seek 40000", spotify.commands.last())
+        assertEquals(GameState.Playing, state)
+        // Zero to poczatek utworu, a nie brak wskazowki.
+        game.play(B, whole = true, from = 0)
+        timer.advance(300)
+        assertEquals(0L, spotify.commands.count { it.startsWith("seek") && it != "seek 40000" }.toLong())
+        // Krotsze wydanie: zamiast wyjsc poza koniec zaczyna wczesniej.
+        game.play(A, whole = true, from = DURATION * 2)
+        timer.advance(300)
+        val from = spotify.commands.last().removePrefix("seek ").toLong()
+        assertTrue("$from", from in 1..DURATION - 30_000)
+        assertEquals(GameState.Playing, state)
+    }
+
     @Test fun `spozniony start poprzedniego utworu nie udaje nastepnego`() {
         game.play(OTHER)
         timer.advance(300)

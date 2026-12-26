@@ -36,7 +36,7 @@ export function Axis({ cards, gap, onGap, reveal }: { cards: Song[]; gap?: numbe
       ) : gap === at ? (
         <li key="chosen" ref={chosen}><Unknown /></li>
       ) : missed?.gap === at ? (
-        <li key="missed"><Tile card={missed.card} kind="missed" /></li>
+        <li key="missed"><Tile card={missed.card} kind="wrong" /></li>
       ) : null}
       {at < cards.length && <li key={`card-${at}`}><Tile card={cards[at]} kind={reveal?.fits && reveal.gap === at ? 'fresh' : ''} /></li>}
     </>

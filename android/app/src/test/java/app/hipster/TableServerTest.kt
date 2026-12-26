@@ -154,6 +154,65 @@ class TableServerTest {
         assertEquals(2, after["turn"].asInt)
     }
 
+    @Test fun `runda Jaka to melodia przez sieć, bez zdradzania, która odpowiedź jest dobra`() {
+        fun move(key: String, body: String) = ask("/ruch", key, body = body)
+        join("Ola", HOST_KEY)
+        val jan = join("Jan")
+        table.useGame(GameInfo("proba", "Próba", 61), songs(1960..2020))
+        for (body in listOf("""{"type":"mode"}""", """{"type":"mode","mode":"CZARY"}""", """{"type":"rounds"}""", """{"type":"answer","choice":1}""", """{"type":"answer","round":1}""", """{"type":"next"}""", """{"type":"hold"}""")) {
+            assertEquals(body, 400, move(HOST_KEY, body).status)
+        }
+        assertEquals(409, move(jan, """{"type":"mode","mode":"MELODY"}""").status)
+        assertEquals("MELODY", move(HOST_KEY, """{"type":"mode","mode":"MELODY"}""").json["mode"].asString)
+        assertEquals(20, move(HOST_KEY, """{"type":"rounds","rounds":20}""").json["rounds"].asInt)
+        val started = move(HOST_KEY, """{"type":"start"}""").json["quiz"].asJsonObject
+        assertFalse(started.has("choices"))
+
+        table.music = Music.PLAYING
+        val before = ask("/stan?po=0", jan)
+        val choices = before.json["quiz"].asJsonObject["choices"].asJsonArray
+        assertEquals(4, choices.size())
+        // Zmyślone tytuły zawierają rok, więc szukam pól, a nie samych liczb.
+        for (secret in listOf("\"right\"", "\"card\"", "\"year\"", "\"results\"", "\"yours\"", "utwor")) assertFalse(secret, secret in before.text)
+
+        assertEquals(200, move(jan, """{"type":"answer","round":1,"choice":2}""").status)
+        val waiting = ask("/stan?po=0", HOST_KEY)
+        assertEquals(2, waiting.json["quiz"].asJsonObject["answered"].asJsonArray.single().asInt)
+        for (secret in listOf("\"right\"", "\"card\"", "\"year\"", "\"results\"", "\"yours\"", "utwor")) assertFalse(secret, secret in waiting.text)
+        val after = move(HOST_KEY, """{"type":"answer","round":1,"choice":2}""").json["quiz"].asJsonObject
+        val right = choices[after["right"].asInt].asJsonObject
+        assertEquals(right["title"].asString, after["card"].asJsonObject["title"].asString)
+
+        assertEquals(409, move(jan, """{"type":"next","round":1}""").status)
+        assertFalse(move(HOST_KEY, """{"type":"hold","round":1}""").json["quiz"].asJsonObject.has("nextIn"))
+        assertEquals(2, move(HOST_KEY, """{"type":"next","round":1}""").json["round"].asInt)
+    }
+
+    @Test fun `runda Who sampled przez sieć, z podpowiedziami tylko dla stołu`() {
+        fun move(key: String, body: String) = ask("/ruch", key, body = body)
+        join("Ola", HOST_KEY)
+        val jan = join("Jan")
+        assertEquals("SAMPLED", move(HOST_KEY, """{"type":"mode","mode":"SAMPLED"}""").json["mode"].asString)
+        assertEquals("""{"artists":[],"albums":[]}""", ask("/podpowiedzi", jan).text)
+        table.useSamples(samples(15))
+        assertEquals(403, ask("/podpowiedzi", code = "zly").status)
+        assertEquals(16, ask("/podpowiedzi", jan).json["artists"].asJsonArray.size())
+        move(HOST_KEY, """{"type":"start"}""")
+        table.music = Music.PLAYING
+        for (body in listOf("""{"type":"guess","artist":"a"}""", """{"type":"guess","round":1,"year":"x"}""", """{"type":"drop"}""", """{"type":"keep"}""")) assertEquals(body, 400, move(HOST_KEY, body).status)
+        val draft = move(jan, """{"type":"guess","round":1,"artist":"Raper 3","year":1993}""").json["quiz"].asJsonObject
+        assertEquals("Raper 3", draft["guess"].asJsonObject["artist"].asString)
+        assertEquals(0, draft["answered"].asJsonArray.size())
+        val before = move(jan, """{"type":"guess","round":1,"artist":"Raper 3","album":"","year":1993,"done":true}""")
+        assertEquals(1, before.json["quiz"].asJsonObject["answered"].asJsonArray.size())
+        for (secret in listOf("\"card\"", "\"original\"", "\"results\"", "oryginal", "hiphop", "Sekret", "Kawałek")) assertFalse(secret, secret in before.text)
+        val after = move(HOST_KEY, """{"type":"guess","round":1,"done":true}""").json["quiz"].asJsonObject
+        assertTrue(after["original"].asJsonObject["title"].asString.startsWith("Sekret"))
+        assertEquals(409, move(jan, """{"type":"drop","round":1}""").status)
+        assertTrue(move(HOST_KEY, """{"type":"drop","round":1}""").json["quiz"].asJsonObject["dropped"].asBoolean)
+        assertFalse(move(HOST_KEY, """{"type":"keep","round":1}""").json["quiz"].asJsonObject["dropped"].asBoolean)
+    }
+
     @Test fun `bez zmian odpowiada po ustalonym czasie`() {
         val started = System.nanoTime()
         val version = table.view(null).version

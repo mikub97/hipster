@@ -5,12 +5,15 @@ import { Logo } from '../Logo'
 import '../style.css'
 import { Board, Results } from './Board'
 import { Invite, Join, Lobby, type Send } from './Lobby'
-import { TableLink, type Link, type TableView } from './link'
-import { Setup } from './Setup'
+import { TableLink, type Hints, type Link, type TableView } from './link'
+import { Melody } from './Melody'
+import { Ranking } from './Quiz'
+import { Sampled } from './Sampled'
+import { isReady, Setup } from './Setup'
 import './table.css'
 
-function Screen({ view, send }: { view: TableView; send: Send }) {
-  const [setup, setSetup] = useState(!view.game)
+function Screen({ view, at, send, hints }: { view: TableView; at: number; send: Send; hints: () => Promise<Hints> }) {
+  const [setup, setSetup] = useState(!isReady(view))
   /** DJ pokazuje kod w trakcie gry, bo ktoś się spóźnił albo zgubił stronę. */
   const [inviting, setInviting] = useState(false)
   if (view.you === undefined) return <Join isHost={view.isHost} send={send} />
@@ -21,6 +24,9 @@ function Screen({ view, send }: { view: TableView; send: Send }) {
         <div class="bar"><button class="primary big" onClick={() => setInviting(false)}>Wróć do gry</button></div>
       </main>
     )
+  if (view.quiz && view.phase === 'OVER') return <Ranking view={view} send={send} />
+  if (view.quiz && view.mode === 'SAMPLED') return <Sampled view={view} at={at} send={send} hints={hints} onInvite={() => setInviting(true)} />
+  if (view.quiz) return <Melody view={view} at={at} send={send} onInvite={() => setInviting(true)} />
   if (view.phase === 'GAME') return <Board view={view} send={send} onInvite={() => setInviting(true)} />
   if (view.phase === 'OVER') return <Results view={view} send={send} />
   if (view.isHost && setup) return <Setup view={view} send={send} onDone={() => setSetup(false)} />
@@ -71,7 +77,7 @@ function Table() {
       {link.kind === 'open' && link.lost && <p class="alert page-alert" role="alert">Czekam na telefon DJ-a. Sprawdź, czy jesteś w tej samej sieci <span class="whole">Wi-Fi</span> i czy DJ ma Hipstera na ekranie.</p>}
       {problem && <p class="alert page-alert" role="alert">{problem}</p>}
       {link.kind === 'open' ? (
-        <Screen view={link.view} send={send} />
+        <Screen view={link.view} at={link.at} send={send} hints={() => table.hints()} />
       ) : (
         <main class="join">
           <Head />

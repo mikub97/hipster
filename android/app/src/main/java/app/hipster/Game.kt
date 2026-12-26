@@ -25,7 +25,7 @@ class Game(
 ) : Player.Listener {
 
     /** Jedna karta od skanu do przejścia do następnej. */
-    private class Round(val uri: String, var randomStart: Boolean, val limitMs: Long?, val previous: Set<String> = emptySet()) {
+    private class Round(val uri: String, var randomStart: Boolean, val limitMs: Long?, val previous: Set<String> = emptySet(), var startAt: Long? = null) {
         /** Adres, pod którym Spotify naprawdę gra utwór. Bywa inny niż na karcie, gdy Spotify podstawia inne wydanie. */
         var playing: String? = null
 
@@ -72,13 +72,16 @@ class Game(
         begin()
     }
 
-    /** Od razu zmienia utwór na następny. W grze w podróży między utworami nie ma skanowania. */
-    fun play(uri: String) {
+    /**
+     * Od razu zmienia utwór na następny. W grze w podróży między utworami nie ma skanowania.
+     * Z [whole] nie liczy się limit z ustawień, a z [from] miejsce startu z ustawień.
+     */
+    fun play(uri: String, whole: Boolean = false, from: Long? = null) {
         val chosen = settings()
         cancelTimers()
         afterConnect = null
         // Spotify może jeszcze zgłosić start poprzedniego utworu, który nie zdążył zagrać.
-        round = Round(uri, chosen.randomStart, chosen.length.limitMs, previous = setOfNotNull(round?.uri, round?.playing))
+        round = Round(uri, chosen.randomStart, chosen.length.limitMs.takeUnless { whole }, previous = setOfNotNull(round?.uri, round?.playing), startAt = from)
         // Gdy DJ właśnie odpowiada na pytanie o zgodę, utwór ruszy po odpowiedzi.
         if (awaitingConsent) show(GameState.Starting()) else begin()
     }
@@ -109,10 +112,11 @@ class Game(
         current.randomStart = false
         val loaded = last
         if (loaded == null || loaded.uri != current.playing) return begin()
-        current.stopAt = current.limitMs
+        val startAt = current.startAt ?: 0
+        current.stopAt = current.limitMs?.let { startAt + it }
         whenConnected {
             settle()
-            player.seekTo(0)
+            player.seekTo(startAt)
             if (loaded.paused) player.resume()
         }
     }
@@ -262,7 +266,9 @@ class Game(
         replacements[current.uri] = state.uri
 
         val latestStart = state.durationMs - margin() - (current.limitMs ?: MIN_RANDOM_MS)
-        val startAt = if (current.randomStart && latestStart > 0) random.nextLong(latestStart) else 0
+        // Podane miejsce może być za daleko, gdy Spotify podstawia krótsze wydanie.
+        current.startAt = current.startAt?.coerceIn(0, maxOf(0, latestStart))
+        val startAt = current.startAt ?: if (current.randomStart && latestStart > 0) random.nextLong(latestStart) else 0
         current.stopAt = current.limitMs?.let { startAt + it }
         current.jumpTo = startAt.takeIf { it > 0 || state.positionMs > LATE_START_MS }
         return true

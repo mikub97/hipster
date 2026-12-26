@@ -22,7 +22,7 @@ export function Join({ isHost, send }: { isHost: boolean; send: Send }) {
       <Head />
       <form class="stack" onSubmit={join}>
         <h1>{isHost ? 'Jesteś DJ-em' : 'Siadasz do gry'}</h1>
-        <p class="lead">{isHost ? 'Muzyka poleci z tego telefonu, a Ty grasz jak wszyscy.' : 'Muzyka poleci z telefonu DJ-a. Ty układasz swoje karty tutaj.'}</p>
+        <p class="lead">{isHost ? 'Muzyka poleci z tego telefonu, a Ty grasz jak wszyscy.' : 'Muzyka poleci z telefonu DJ-a, a Ty grasz tutaj.'}</p>
         <label class="field">
           Twoje imię
           <input value={name} maxLength={16} autocomplete="off" enterkeyhint="done" onInput={(event) => setName(event.currentTarget.value)} />
@@ -36,9 +36,14 @@ export function Join({ isHost, send }: { isHost: boolean; send: Send }) {
 /** Poczekalnia: DJ pokazuje kod i ustala kolejkę, a reszta widzi, kto już jest. */
 export function Lobby({ view, send, onSetup }: { view: TableView; send: Send; onSetup: () => void }) {
   const others = view.players.length - 1
-  const { game, goal } = view
+  const { game, goal, mode } = view
+  const axis = mode === 'AXIS'
+  const name = mode === 'SAMPLED' ? '„Who sampled?”' : '„Jaka to melodia?”'
+  const ready = mode === 'SAMPLED' || game
+  const what = axis ? `${game?.name}, do ${goal} kart` : `${name}, ${plural(view.rounds, 'utwór', 'utwory', 'utworów')}`
+  const playing = !ready ? '' : axis ? `Gracie w „${game!.name}” do ${goal} kart. ` : `Gracie w ${name}${mode === 'MELODY' ? `, utwory z gry „${game!.name}”` : ''}. `
   // Połowa kart zwykle odpada, więc tyle ich trzeba, żeby ktoś zdążył wygrać.
-  const short = game && goal > 5 && game.count < view.players.length * goal * 1.5
+  const short = game && axis && goal > 5 && game.count < view.players.length * goal * 1.5
   return (
     <main class="lobby">
       {view.isHost ? (
@@ -47,7 +52,7 @@ export function Lobby({ view, send, onSetup }: { view: TableView; send: Send; on
         <section class="waiting">
           <Head />
           <h1>Jesteś przy stole</h1>
-          <p class="lead">{game ? `Gracie w „${game.name}” do ${goal} kart. ` : ''}DJ zacznie, gdy wszyscy się dosiądą.</p>
+          <p class="lead">{playing}DJ zacznie, gdy wszyscy się dosiądą.</p>
         </section>
       )}
       <section class="stack">
@@ -55,14 +60,15 @@ export function Lobby({ view, send, onSetup }: { view: TableView; send: Send; on
         <ol class="queue">
           {view.players.map((player, index) => <Row key={player.id} {...{ player, view, send }} place={index} />)}
         </ol>
-        {view.isHost && others > 0 && <p class="hint">Gracie w tej kolejności. Strzałkami możesz ją zmienić.</p>}
+        {view.isHost && others > 0 && axis && <p class="hint">Gracie w tej kolejności. Strzałkami możesz ją zmienić.</p>}
         {!view.isHost && <button class="link" onClick={() => send({ type: 'remove', id: view.you! })}>Odejdź od stołu</button>}
       </section>
-      {view.isHost && game && (
+      {view.isHost && ready && (
         <section class="stack">
-          <h2>{game.name}, do {goal} kart</h2>
-          {short && <p class="hint">W tej grze jest {cardCount(game.count)}, a przy stole {plural(view.players.length, 'osoba', 'osoby', 'osób')}. Kart może zabraknąć, więc lepiej zagrajcie do 5.</p>}
-          <button class="link" onClick={onSetup}>Zmień grę lub liczbę kart</button>
+          <h2>{what}</h2>
+          {mode === 'MELODY' && <p class="hint">Utwory z gry „{game!.name}”.</p>}
+          {short && <p class="hint">W tej grze jest {cardCount(game!.count)}, a przy stole {plural(view.players.length, 'osoba', 'osoby', 'osób')}. Kart może zabraknąć, więc lepiej zagrajcie do 5.</p>}
+          <button class="link" onClick={onSetup}>{axis ? 'Zmień grę lub liczbę kart' : 'Zmień grę lub liczbę utworów'}</button>
         </section>
       )}
       {view.isHost && (
@@ -81,8 +87,13 @@ function Row({ player, place, view, send }: { player: Seat; place: number; view:
       <span class="who"><strong>{name}</strong>{role && <span class="hint">{role}</span>}</span>
       {view.isHost && view.players.length > 1 && (
         <span class="order">
-          <button class="round up" disabled={place === 0} aria-label={`${name}: wcześniej w kolejce`} onClick={() => send({ type: 'earlier', id })}><Icon name="next" /></button>
-          <button class="round down" disabled={place === view.players.length - 1} aria-label={`${name}: później w kolejce`} onClick={() => send({ type: 'later', id })}><Icon name="next" /></button>
+          {/* W grze na punkty wszyscy odpowiadają naraz, więc nie ma kolejki. */}
+          {view.mode === 'AXIS' && (
+            <>
+              <button class="round up" disabled={place === 0} aria-label={`${name}: wcześniej w kolejce`} onClick={() => send({ type: 'earlier', id })}><Icon name="next" /></button>
+              <button class="round down" disabled={place === view.players.length - 1} aria-label={`${name}: później w kolejce`} onClick={() => send({ type: 'later', id })}><Icon name="next" /></button>
+            </>
+          )}
           <button class="round" disabled={player.isHost} aria-label={`${name}: zabierz od stołu`} onClick={() => send({ type: 'remove', id })}><Icon name="close" /></button>
         </span>
       )}
