@@ -8,6 +8,8 @@ import { Import } from './Import'
 import { Loading } from './Loading'
 import { Logo } from './Logo'
 import { Menu } from './Menu'
+import { isRated } from './compose'
+import { Mix } from './Mix'
 import { PhoneApp } from './PhoneApp'
 import { Print } from './Print'
 import { PublicGame } from './Public'
@@ -26,6 +28,7 @@ export type UpdateCards = (change: (cards: Card[]) => Card[], undoLabel?: string
 const UNDO_LIMIT = 50
 const HOW_TO = 'jak-grac'
 const PUBLIC = 'publiczna'
+const MIX = 'zloz'
 const STEPS = { utwory: 'Dodaj utwory', talia: 'Karty', druk: 'Druk' }
 type Step = keyof typeof STEPS
 const SCENES = { utwory: 'sun', talia: 'paper', druk: 'ink' }
@@ -134,6 +137,8 @@ export function App() {
   // Pierwsza gra istnieje zawsze, ale pusta nie ma po co stać obok innych.
   const shelf = games.length > 1 ? games.filter(({ id, name, cards }) => id !== MAIN_GAME || name || cards.length) : games
   const game = games.find(({ id }) => id === (place || (shelf.length === 1 ? shelf[0].id : '')))
+  // Bez oznaczeń, kto zna utwór, nie ma z czego składać.
+  const mixable = shelf.some(({ cards }) => cards.some((card) => card.selected && isRated(card)))
   const step: Step = placeStep in STEPS ? (placeStep as Step) : game?.cards.length ? 'talia' : 'utwory'
 
   // „Cofnij” jest tylko tam, gdzie edytuje się karty, i dotyczy tylko otwartej gry.
@@ -199,7 +204,7 @@ export function App() {
       {!saved && <p class="alert page-alert" role="alert">Przeglądarka nie zapisała ostatnich zmian. Pobierz grę do pliku, żeby ich nie stracić.</p>}
       {sync.status.kind === 'error' && <p class="alert page-alert" role="alert">{sync.status.text} Zmiany są w tej przeglądarce.</p>}
 
-      {!game ? <Games games={shelf} create={create} withPublic={!sync.canShare} />
+      {!game ? (place === MIX && mixable ? <Mix games={shelf} create={create} canShare={sync.canShare} /> : <Games games={shelf} create={create} mixLink={mixable ? `#/${MIX}` : undefined} withPublic={!sync.canShare} />)
         : step === 'utwory' ? (
           <Import
             key={game.id}

@@ -78,8 +78,11 @@ export function pickDeck(cards: Card[], options: PickOptions, random = Math.rand
   const pool = cards.filter((card) => !card.pinned && card.year !== null)
   const limits = limitsFor(cards, options)
   let best = pickOnce(pinned, pool, options.count, limits, random)
+  // Bez limitów wychodzi najrówniejszy możliwy rozkład. Gdy losowanie już go ma, następne niczego nie poprawi.
+  const ideal = pickOnce(pinned, pool, options.count, () => [], random)
+  const isIdeal = (picked: Card[]) => picked.length === ideal.length && unevenness(picked) === unevenness(ideal)
   // Limity mogą zablokować pojedyncze losowanie, więc wygrywa najlepsze z wielu.
-  for (let attempt = 0; attempt < 60; attempt++) {
+  for (let attempt = 0; attempt < 60 && !isIdeal(best); attempt++) {
     const picked = pickOnce(pinned, pool, options.count, limits, random)
     if (picked.length > best.length || (picked.length === best.length && unevenness(picked) < unevenness(best))) best = picked
   }

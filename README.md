@@ -65,6 +65,8 @@ Tytuły i lata są na stronie domyślnie ukryte, żeby twórca też mógł grać
 
 ## Własna wersja Hipstera
 
+**Zestaw z kilku gier:** na półce „Twoje gry” kliknij „Złóż z moich gier” i wybierz styl: Klasyk, Rodzinna, Młodzi albo Dla fanów. Strona dobierze karty mniej więcej po równo z każdego roku i zrobi z nich nową grę, a stare zostaną bez zmian. Kto zna utwór, wie z tagów na kartach: „zna prawie każdy”, „znają nastolatki”, „znają fani” i „dla koneserów”. Pierwszy tag to gatunek. Kart bez tych tagów nie bierze.
+
 W folderze `web/` jest strona, a w `android/` apka. Nie ma serwera ani kont. Poniższe kroki są dla osoby, która chce mieć własną stronę i apkę.
 
 ### 1. Spotify

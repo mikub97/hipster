@@ -8,7 +8,7 @@ import { cardCount } from './text'
 export const gameLink = (id: string, step?: string) => `#/${id}${step ? `/${step}` : ''}`
 
 /** Półka. Twórca publicznych gier ma je wszystkie u siebie, więc ich spisu nie potrzebuje. */
-export function Games({ games, create, withPublic }: { games: Game[]; create: (name: string) => void; withPublic: boolean }) {
+export function Games({ games, create, mixLink, withPublic }: { games: Game[]; create: (name: string) => void; mixLink?: string; withPublic: boolean }) {
   const [naming, setNaming] = useState(false)
 
   function submit(event: SubmitEvent) {
@@ -47,6 +47,7 @@ export function Games({ games, create, withPublic }: { games: Game[]; create: (n
             <button class="box box-new" onClick={() => setNaming(true)}><Icon name="plus" /> Nowa gra</button>
           )}
         </li>
+        {mixLink && <li><a class="box box-new" href={mixLink}><Icon name="mix" /> Złóż z moich gier</a></li>}
       </ul>
       {withPublic && <section class="stack"><h2>Gry publiczne</h2><PublicGames empty="Nie ma jeszcze żadnej." /></section>}
     </main>
