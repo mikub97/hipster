@@ -1,0 +1,11 @@
+# Tylko dla prób na telefonie (-Pproba): z tych klas korzystają same próby, a apka ich nie potrzebuje.
+-keep class kotlin.** { *; }
+-keep class kotlinx.coroutines.** { *; }
+-keep class androidx.tracing.** { *; }
+-keep class androidx.lifecycle.** { *; }
+-keep class androidx.concurrent.futures.** { *; }
+-keep class com.google.common.util.concurrent.** { *; }
+-keep class com.google.android.gms.tasks.** { *; }
+-keep class com.google.mlkit.vision.common.InputImage { *; }
+-keep class com.google.mlkit.vision.barcode.* { public *; }
+-keep class com.google.mlkit.vision.barcode.common.* { public *; }

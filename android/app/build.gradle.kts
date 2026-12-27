@@ -59,11 +59,25 @@ android {
 
     buildTypes {
         debug { signingConfig = signingConfigs.getByName("hipster") }
-        release { signingConfig = signingConfigs.getByName("hipster") }
+        release {
+            signingConfig = signingConfigs.getByName("hipster")
+            // Wycina kod bibliotek, którego apka nie używa. Bez tego APK ma 44 MB zamiast 7,5 MB.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Próby z androidTest korzystają z klas, których apka nie potrzebuje. Budować je z -Pproba -PtestBuildType=release.
+            if (providers.gradleProperty("proba").isPresent) proguardFile("proguard-proba.pro")
+        }
     }
 
-    // Próba na telefonie sprawdza dokładnie tę wersję, którą dostają gracze.
+    // Domyślnie próby idą na wersji testowej, a z -PtestBuildType=release na odchudzonej, takiej jak u graczy.
     testBuildType = providers.gradleProperty("testBuildType").getOrElse("debug")
+
+    // Apkę pobiera się z GitHuba, więc liczy się rozmiar pliku. Telefon rozpakowuje te części przy instalacji.
+    packaging {
+        dex.useLegacyPackaging = true
+        jniLibs.useLegacyPackaging = true
+    }
 
     buildFeatures {
         compose = true
