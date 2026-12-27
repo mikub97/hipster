@@ -61,6 +61,7 @@ fun HipsterApp(model: GameViewModel) {
     var started by rememberSaveable { mutableStateOf(false) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var travelling by rememberSaveable { mutableStateOf(false) }
+    var onPaper by rememberSaveable { mutableStateOf(false) }
     val state = model.state
     val fix = { fix: Fix ->
         model.game.fixStarted()
@@ -68,6 +69,7 @@ fun HipsterApp(model: GameViewModel) {
     }
     when {
         travelling -> TravelScreen(model, onFix = fix, onBack = { travelling = false })
+        onPaper -> PaperScreen(model, onFix = fix, onBack = { onPaper = false })
         state != GameState.Scanning -> {
             // Gest „wstecz” wraca do skanera, a nie wychodzi z apki w środku utworu.
             BackHandler(onBack = model.game::nextCard)
@@ -80,7 +82,7 @@ fun HipsterApp(model: GameViewModel) {
                 onFix = fix,
             )
         }
-        !started -> StartScreen(onStart = { started = true }, onTravel = { travelling = true })
+        !started -> StartScreen(onStart = { started = true }, onPaper = { onPaper = true }, onTravel = { travelling = true })
         settingsOpen -> SettingsScreen(
             settings = model.settings,
             onChange = model::change,
@@ -96,9 +98,10 @@ fun HipsterApp(model: GameViewModel) {
 
 /** Aparat włącza się dopiero po naciśnięciu przycisku. */
 @Composable
-private fun StartScreen(onStart: () -> Unit, onTravel: () -> Unit) = Screen(wordmark = false) {
+private fun StartScreen(onStart: () -> Unit, onPaper: () -> Unit, onTravel: () -> Unit) = Screen(wordmark = false) {
     LiveLogo(Modifier.weight(1f).fillMaxWidth().padding(24.dp))
     BigButton("Graj", onStart)
+    SecondButton("Gra na kartkach, bez druku", onPaper)
     SecondButton("Gra w podróży, bez kart", onTravel)
 }
 
@@ -118,8 +121,8 @@ fun Screen(wordmark: Boolean = true, content: @Composable ColumnScope.() -> Unit
 }
 
 @Composable
-fun BigButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) =
-    Button(onClick, modifier.fillMaxWidth().heightIn(min = 72.dp)) {
+fun BigButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) =
+    Button(onClick, modifier.fillMaxWidth().heightIn(min = 72.dp), enabled = enabled) {
         Text(text, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
     }
 

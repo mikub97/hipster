@@ -9,6 +9,17 @@ Potrzebujesz telefonu z Androidem 9 lub nowszym, aplikacji Spotify i konta Spoti
 5. Otwórz Hipstera, naciśnij „Graj” i zezwól na aparat.
 6. Zeskanuj pierwszą kartę i zgódź się, żeby Hipster sterował Spotify. Apka pyta o to tylko raz.
 
+## Gra na kartkach, bez druku
+
+Potrzebujecie jednego telefonu z apką, małych kartek (po 10 na osobę) i czegoś do pisania.
+
+1. Naciśnij „Gra na kartkach, bez druku”. Pod „Jak grać” jest krótka animowana instrukcja.
+2. Ustaw, ilu was gra, wybierz, z jakiej gry są utwory, i naciśnij „Losuj pierwsze lata”.
+3. Każdy zapisuje jeden rok na swojej kartce. Potem naciśnij „Losuj pierwszy utwór”.
+4. Gdy ktoś położy pustą kartkę na swojej osi, naciśnijcie „Odkryj rok”.
+
+Za pierwszym razem potrzebny jest internet, żeby pobrać grę. Potem zostaje w telefonie, ale Spotify i tak potrzebuje internetu, chyba że utwory są w nim pobrane. Gdy apka się zamknie, otwórz ją, naciśnij „Gra na kartkach, bez druku”, a potem „Wróć do gry”. Przerwana gra czeka dobę.
+
 ## Gra w podróży, bez kart
 
 Telefon z apką jest DJ-em. Pozostali niczego nie instalują, bo grają w przeglądarce. W aucie kierowca nie gra.

@@ -35,6 +35,7 @@ fun PlayerScreen(
     onRetry: () -> Unit,
     onFix: (Fix) -> Unit,
     nextLabel: String = "Następna karta",
+    nextEnabled: Boolean = true,
 ) = Screen {
     val playing = state == GameState.Playing
     HipsterScene(playing, Modifier.weight(1f).fillMaxWidth())
@@ -64,7 +65,7 @@ fun PlayerScreen(
         }
         SecondButton("Od początku", onRestart, enabled = state !is GameState.Starting)
     }
-    BigButton(nextLabel, onNext)
+    BigButton(nextLabel, onNext, enabled = nextEnabled)
 }
 
 private val Fix.label

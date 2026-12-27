@@ -1,19 +1,12 @@
 package app.hipster
 
 import android.Manifest.permission.ACCESS_LOCAL_NETWORK
-import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager.PERMISSION_GRANTED
-import android.graphics.Color
 import android.os.Build
 import android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS
 import android.provider.Settings.ACTION_WIRELESS_SETTINGS
-import android.view.ViewGroup
-import android.view.ViewGroup.LayoutParams.MATCH_PARENT
-import android.webkit.WebResourceRequest
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -21,7 +14,6 @@ import androidx.activity.result.contract.ActivityResultContracts.RequestPermissi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -36,7 +28,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -44,6 +35,7 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 /** Gra bez kart. Planszę rysuje ta sama strona, którą widzą pozostali gracze, więc wszędzie wygląda i działa tak samo. */
 @Composable
 fun TravelScreen(model: GameViewModel, onFix: (Fix) -> Unit, onBack: () -> Unit) {
+    val context = LocalContext.current
     var leaving by rememberSaveable { mutableStateOf(false) }
     val travel = model.travel
     val close = {
@@ -68,7 +60,7 @@ fun TravelScreen(model: GameViewModel, onFix: (Fix) -> Unit, onBack: () -> Unit)
         else -> {
             val state = model.state
             BackHandler { if (travel.hasGuests) leaving = true else close() }
-            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Board(travel.hostUrl) }
+            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { WebPage(travel.hostUrl, onLink = { if (it == "hotspot") context.openHotspot() }) }
             // Te ekrany zasłaniają planszę, a nie zastępują, więc pod spodem DJ cały czas jest przy stole.
             if (leaving) Screen {
                 BackHandler { leaving = false }
@@ -120,35 +112,9 @@ private fun networkAllowed(onBack: () -> Unit): Boolean {
 }
 
 @Composable
-private fun Message(text: String, modifier: Modifier) = Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+fun Message(text: String, modifier: Modifier) = Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
     Text(text, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
 }
-
-@SuppressLint("SetJavaScriptEnabled") // Pokazuje tylko planszę z tej apki.
-@Composable
-private fun Board(url: String) = AndroidView(
-    factory = { context ->
-        WebView(context).apply {
-            // Bez tego strona uważa, że ekran ma zerową wysokość.
-            layoutParams = ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT)
-            setBackgroundColor(Color.TRANSPARENT)
-            settings.javaScriptEnabled = true
-            // Plansza zapamiętuje imię DJ-a na następny raz.
-            settings.domStorageEnabled = true
-            settings.allowFileAccess = false
-            settings.allowContentAccess = false
-            webViewClient = object : WebViewClient() {
-                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                    if (request.url.scheme == "hipster" && request.url.host == "hotspot") context.openHotspot()
-                    return true
-                }
-            }
-            loadUrl(url)
-        }
-    },
-    modifier = Modifier.fillMaxSize().safeDrawingPadding(),
-    onRelease = WebView::destroy,
-)
 
 /** Ekran hotspotu nie ma oficjalnego adresu, ale jest na prawie każdym telefonie. */
 private fun Context.openHotspot() = openFirst(

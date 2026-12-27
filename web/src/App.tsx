@@ -127,7 +127,7 @@ export function App() {
 
   const [place, placeStep, publicStep] = usePlace()
   const lastPlace = useRef('#/gry')
-  if (place === HOW_TO) return <HowTo back={lastPlace.current} />
+  if (place === HOW_TO) return <HowTo back={lastPlace.current} paper={placeStep === 'kartki'} />
   lastPlace.current = location.hash || '#/gry'
   if (place === PUBLIC && placeStep) return <PublicGame key={placeStep} id={placeStep} printing={publicStep === 'druk'} copy={copy} />
   if (loading) return <Loading sync={sync} />

@@ -38,7 +38,7 @@ fun SettingsScreen(settings: Settings, onChange: (Settings) -> Unit, onDone: () 
 }
 
 @Composable
-private fun <T> Choice(title: String, options: List<Pair<T, String>>, chosen: T, onChoose: (T) -> Unit) = Card(title) {
+fun <T : Any> Choice(title: String, options: List<Pair<T, String>>, chosen: T?, onChoose: (T) -> Unit) = Card(title) {
     Column(Modifier.selectableGroup()) {
         for ((value, label) in options) Row(
             Modifier.fillMaxWidth().heightIn(min = 56.dp).selectable(value == chosen, role = Role.RadioButton) { onChoose(value) },

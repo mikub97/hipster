@@ -12,7 +12,7 @@ enum class Problem(val message: String, val fix: Fix? = null) {
     NO_CONSENT("Bez Twojej zgody Spotify nie pozwoli tej apce puszczać muzyki. Spróbuj ponownie i wybierz zgodę."),
     REJECTED("Spotify odrzuciło apkę. Zwykle znaczy to, że Twojego konta nie ma na liście użytkowników w panelu Spotify albo że w panelu brakuje pakietu lub odcisku SHA-1 tej apki."),
     NO_INTERNET("Telefon nie ma połączenia z internetem. Włącz Wi-Fi albo dane komórkowe.", Fix.INTERNET),
-    UNAVAILABLE("Spotify nie może teraz zagrać tego utworu. Spróbuj ponownie, a jeśli to nie pomoże, odłóż kartę i weź następną."),
+    UNAVAILABLE("Spotify nie może teraz zagrać tego utworu. Spróbuj ponownie, a jeśli to nie pomoże, weź inny."),
     NO_ANSWER("Spotify nie odpowiada. Otwórz je na chwilę i wróć tutaj.", Fix.OPEN_SPOTIFY),
     CONNECTION_LOST("Połączenie ze Spotify zostało zerwane i nie udało się go przywrócić.", Fix.OPEN_SPOTIFY),
     UNKNOWN("Spotify zgłosiło nieznany błąd. Spróbuj ponownie.", Fix.OPEN_SPOTIFY),

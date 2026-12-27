@@ -19,6 +19,7 @@ export function Visitor({ sync }: { sync: Sync }) {
           <p class="lead">Hipster to karciana gra muzyczna. Skanujesz kod z karty, Spotify gra utwór, a wy ustalacie, z którego jest roku.</p>
           <PublicGames empty="Pierwsza gra jest w przygotowaniu." />
           <a class="button big" href="#/jak-grac"><Icon name="play" /> Zobacz, jak grać</a>
+          <p>Nie masz drukarki? <a href="#/jak-grac/kartki">Zagraj na zwykłych kartkach</a>, wystarczy apka.</p>
           <button class="link" onClick={() => setEntering(true)}>Wejście dla twórcy gry</button>
         </div>
         <Head />

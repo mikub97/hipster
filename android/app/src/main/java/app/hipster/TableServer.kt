@@ -179,9 +179,9 @@ class TableServer(
     private fun file(client: Socket, path: String) {
         val name = if (path == "/") "index.html" else path.drop(1)
         val bytes = (if (FILE.matches(name)) page(name) else null) ?: throw Rejected("404 Not Found", "Nie ma takiej strony.")
-        // Nazwy plików poza stroną główną zmieniają się razem z treścią.
-        val cache = if (name == "index.html") "no-cache" else "max-age=31536000, immutable"
-        client.send("200 OK", TYPES[name.substringAfterLast('.')] ?: "application/octet-stream", bytes, cache)
+        // Nazwy plików poza samymi stronami zmieniają się razem z treścią.
+        val cache = if (name.endsWith(".html")) "no-cache" else "max-age=31536000, immutable"
+        client.send("200 OK", typeOf(name), bytes, cache)
     }
 
     private fun Socket.answer(status: String, body: Any) = send(status, TYPES.getValue("json"), gson.toJson(body).toByteArray(), "no-store")
@@ -242,23 +242,25 @@ class TableServer(
         }
     }
 
-    private companion object {
-        const val PORT = 8080
-        const val MAX_CONNECTIONS = 60
-        const val MAX_HEADERS = 60
-        const val MAX_LINE = 4_096
-        const val MAX_BODY = 4_096
-        const val READ_TIMEOUT_MS = 5_000
+    companion object {
+        fun typeOf(name: String) = TYPES[name.substringAfterLast('.')] ?: "application/octet-stream"
+
+        private const val PORT = 8080
+        private const val MAX_CONNECTIONS = 60
+        private const val MAX_HEADERS = 60
+        private const val MAX_LINE = 4_096
+        private const val MAX_BODY = 4_096
+        private const val READ_TIMEOUT_MS = 5_000
 
         /** Co tyle sprawdzam, czy czekający gracz nie zamknął strony. */
-        const val STEP_MS = 1_000L
+        private const val STEP_MS = 1_000L
 
-        val FILE = Regex("""[\w-]+(\.[\w-]+)*(/[\w-]+(\.[\w-]+)*)?""")
-        val TYPES = mapOf(
+        private val FILE = Regex("""[\w-]+(\.[\w-]+)*(/[\w-]+(\.[\w-]+)*)?""")
+        private val TYPES = mapOf(
             "html" to "text/html; charset=utf-8", "js" to "text/javascript; charset=utf-8", "css" to "text/css; charset=utf-8",
             "json" to "application/json; charset=utf-8", "svg" to "image/svg+xml", "png" to "image/png", "woff2" to "font/woff2",
         )
-        const val POLICY = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; " +
+        private const val POLICY = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; " +
             "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     }
 }

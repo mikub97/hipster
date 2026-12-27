@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.Executors
 
 /** Trzyma grę i połączenie ze Spotify, także gdy ekran powstaje od nowa. */
 class GameViewModel(application: Application) : AndroidViewModel(application) {
@@ -79,6 +80,14 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         tableFailed = false
     }
 
+    private val paperWork = Executors.newSingleThreadExecutor { Thread(it, "kartki").apply { isDaemon = true } }
+
+    /** Gra na kartkach papieru. Trwa także wtedy, gdy ekran powstaje od nowa. */
+    val paper by lazy {
+        val main = Handler(Looper.getMainLooper())
+        PaperTable(application.filesDir, game, inBackground = { paperWork.execute(it) }, onMain = { main.post(it) })
+    }
+
     private fun isOnline(): Boolean {
         val connectivity = getApplication<Application>().getSystemService(ConnectivityManager::class.java)
         return connectivity.getNetworkCapabilities(connectivity.activeNetwork)
@@ -87,6 +96,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     override fun onCleared() {
         travel?.close(keep = true)
+        paperWork.shutdown()
         player.disconnect()
         timer.cancelAll()
     }

@@ -1,0 +1,5 @@
+/* Instrukcja gry na kartkach. Razem ze sceną mają się zmieścić opis i „Pauza”. */
+.scene > .how { max-width: 560px; }
+.how .stage { width: min(100%, 100dvh - 408px); }
+.how-steps { gap: 16px; }
+.how-steps .actions { justify-content: center; }

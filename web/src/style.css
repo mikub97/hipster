@@ -231,7 +231,10 @@ progress { width: 100%; height: 12px; accent-color: currentColor; }
 /* Jak grać. Zwykły wygląd scen to ich ostatnia klatka, a animacje tylko do niej prowadzą. */
 .games-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
 .how { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, min(560px, 100dvh - 150px)); grid-template-areas: 'title stage' 'steps stage' 'rules rules'; grid-template-rows: auto 1fr auto; gap: 24px clamp(24px, 5vw, 72px); }
-.how > h1 { grid-area: title; }
+.how-title { grid-area: title; display: grid; gap: 16px; justify-items: start; }
+.ways { display: flex; flex-wrap: wrap; gap: 4px; }
+.ways a { display: flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 22px; font-weight: 600; text-decoration: none; }
+.ways [aria-current] { background: var(--accent); color: var(--on-accent); }
 .how-steps { grid-area: steps; display: grid; gap: 24px; align-content: start; }
 .track { display: flex; gap: 6px; }
 .track i { flex: 1; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 24%, transparent); overflow: hidden; }
@@ -284,6 +287,38 @@ progress { width: 100%; height: 12px; accent-color: currentColor; }
 .won { animation: pop .45s calc(.4s + var(--n, 0) * .28s) cubic-bezier(.3, 1.6, .5, 1) both; }
 .win { position: absolute; left: 0; right: 0; top: 65cqw; text-align: center; font: 900 15cqw/1.1 var(--display); color: var(--sun); animation: pop .6s 3.6s cubic-bezier(.3, 1.8, .5, 1) both; }
 .won-1 { --n: 1; } .won-2 { --n: 2; } .won-3 { --n: 3; } .won-4 { --n: 4; } .won-5 { --n: 5; } .won-6 { --n: 6; } .won-7 { --n: 7; } .won-8 { --n: 8; } .won-9 { --n: 9; }
+/* Gra na kartkach papieru */
+.slip { position: relative; aspect-ratio: 1; border-radius: 3%; color: #2b3f9e; background: linear-gradient(#cfd3ea 0 1px, transparent 1px) 0 0 / 100% 12.5%, linear-gradient(90deg, #cfd3ea 0 1px, transparent 1px) 0 0 / 12.5% 100%, #fffdf7; box-shadow: 0 0 0 .5cqw var(--night); }
+.slip svg { position: absolute; inset: 0; width: 100%; overflow: visible; fill: none; stroke: currentColor; stroke-width: 4.4; stroke-linecap: round; stroke-linejoin: round; }
+.own-0 .slip, .won:nth-child(3n) .slip { transform: rotate(-3deg); }
+.own-1 .slip, .won:nth-child(3n + 1) .slip { transform: rotate(2deg); }
+.own-2 .slip, .won:nth-child(3n + 2) .slip { transform: rotate(-1deg); }
+.writing path { stroke-dasharray: 1 1.2; animation: write .32s calc(var(--at, 3.4s) + var(--n) * .36s) ease-in-out both; }
+.pen svg { display: block; width: 100%; }
+.moving { opacity: 0; animation: moving 2.4s calc(var(--at, 3.4s) - .35s) linear both; }
+.laid { animation: laid .8s 2.2s cubic-bezier(.2, 1.1, .4, 1) both; }
+.fan { transform: rotate(calc((var(--n) - 2) * 8deg)); animation: fan .55s calc(.4s + var(--n) * .22s) cubic-bezier(.3, 1.3, .5, 1) both; }
+.fan-0 { --n: 0; } .fan-1 { --n: 1; } .fan-2 { --n: 2; } .fan-3 { --n: 3; } .fan-4 { --n: 4; }
+.first rect { fill: #fff6e0; }
+.first text { font: 900 9px/1 var(--display); fill: #1d1633; text-anchor: middle; }
+.mine rect { animation: mine .5s 2.2s ease-out backwards; fill: #f2472b; }
+.mine text { animation: mine-text .5s 2.2s ease-out backwards; fill: #fff6e0; }
+.own-first { transform: rotate(3deg); animation: own-first .7s 1.5s cubic-bezier(.3, 1.3, .5, 1) both; }
+.answer { animation: pop .5s .4s cubic-bezier(.3, 1.5, .5, 1) both; }
+.cover { aspect-ratio: 1; display: grid; place-items: center; border-radius: 13%; background: #3a2f63; }
+.cover svg { width: 62%; }
+.answer ~ .badge { --at: 2.6s; }
+.answer ~ .kept { --at: 3.7s; }
+.answer ~ .moving { --at: 3.7s; }
+.taken-back { transform: translate(-6cqw, 25cqw) rotate(-9deg); animation: back 1.3s 3.6s ease-in-out both; }
+@keyframes write { from { stroke-dashoffset: 1.1; } }
+@keyframes moving { 0% { opacity: 0; transform: translate(-7cqw, -6cqw); } 12% { opacity: 1; transform: translate(-8cqw, 0); } 20% { transform: translate(-7cqw, 5cqw); } 27% { transform: translate(-3cqw, -1cqw); } 35% { transform: translate(-2cqw, 5cqw); } 42% { transform: translate(2cqw, -1cqw); } 50% { transform: translate(3cqw, 5cqw); } 57% { transform: translate(7cqw, -1cqw); } 68% { opacity: 1; transform: translate(8cqw, 5cqw); } 82%, 100% { opacity: 0; transform: translate(16cqw, -8cqw); } }
+@keyframes laid { from { transform: translate(40cqw, -40cqw) rotate(40deg); } }
+@keyframes fan { from { transform: translateY(80cqw) rotate(0deg); } }
+@keyframes mine { from { fill: #fff6e0; } }
+@keyframes mine-text { from { fill: #1d1633; } }
+@keyframes own-first { from { transform: translateY(70cqw) rotate(14deg); } }
+@keyframes back { 0% { transform: none; } 14% { transform: translateX(-2cqw) rotate(-4deg); } 28% { transform: translateX(2cqw) rotate(4deg); } 42% { transform: none; } }
 @keyframes fill { from { transform: scaleX(0); } }
 @keyframes pop { from { transform: scale(0); } }
 @keyframes taken { from { transform: translate(-37cqw, 4cqw) scale(.78); } }
@@ -368,6 +403,8 @@ dialog h3 + p { margin-top: 8px; }
   .head { position: static; width: min(100%, 460px); margin: 0 auto; }
   .how { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'title' 'stage' 'steps' 'rules'; grid-template-rows: none; gap: 20px; }
   .stage { justify-self: center; width: min(100%, 560px, 100dvh - 330px); min-width: min(100%, 260px); }
+  /* Przełącznik zajmuje miejsce, a „Pauza” ma się dalej mieścić na ekranie. */
+  .how:has(.ways) .stage { width: min(100%, 560px, 100dvh - 504px); }
   .sample { position: relative; top: 0; width: min(100%, 420px); margin: 0 auto; }
 }
 @media (max-width: 760px) {
@@ -396,6 +433,7 @@ dialog h3 + p { margin-top: 8px; }
   .box-name { font-size: 1.55rem; }
   .shelf li:has(form) { grid-column: 1 / -1; }
   .shelf form { aspect-ratio: auto; }
+  .mix { grid-template-columns: minmax(0, 1fr); }
   /* Przejście dalej jest zawsze pod kciukiem. */
   .to-print { position: fixed; z-index: 3; left: var(--edge); right: var(--edge); bottom: calc(14px + env(safe-area-inset-bottom)); max-width: none; box-shadow: 0 0 0 6px var(--bg); }
   .scene > .deck { padding-bottom: 112px; }
@@ -403,9 +441,8 @@ dialog h3 + p { margin-top: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 @media (max-width: 350px) {
+  .mix-result .tick { font-size: .76rem; }
   .top:has(.round) .phone-app { width: 48px; min-height: 48px; padding: 0; border-color: transparent; }
   .top:has(.round) .phone-app .icon { display: block; }
   .top:has(.round) .phone-app span { display: none; }
 }
-  .mix { grid-template-columns: minmax(0, 1fr); }
-  .mix-result .tick { font-size: .76rem; }

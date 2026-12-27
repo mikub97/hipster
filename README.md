@@ -3,7 +3,7 @@
   <img src="branding/svg/logo-zolty-tag.svg" alt="Hipster by Wajs" width="320">
 </picture>
 
-Hipster to muzyczna gra karciana. Skanujesz kod z karty, Spotify gra utwór, a Ty zgadujesz, z którego jest roku. Karty drukujesz w domu, ze swoich playlist albo z gotowej gry.
+Hipster to muzyczna gra karciana. Skanujesz kod z karty, Spotify gra utwór, a Ty zgadujesz, z którego jest roku. Karty drukujesz w domu, ze swoich playlist albo z gotowej gry. Bez drukarki też zagracie: na zwykłych kartkach papieru albo na samych telefonach.
 
 - **Strona:** https://michalweiss.pl/hipster/ – gotowe gry, animowana instrukcja i generator kart
 - **Apka na Androida:** [pobierz](https://github.com/mikub97/hipster/releases/latest/download/hipster.apk), a potem zobacz [jak ją zainstalować](android/INSTALACJA.md)
@@ -19,6 +19,18 @@ Potrzebujecie wydrukowanych kart i jednego telefonu z apką Hipster i kontem Spo
 5. Podaj telefon następnej osobie. Wygrywa ten, kto pierwszy ma na osi 10 kart.
 
 Ten sam rok co na sąsiedniej karcie też jest dobry. Na krótszą grę umówcie się na 5 kart. Czas na odpowiedź ustalcie sami.
+
+## Gra na kartkach, bez druku
+
+Te same zasady, tylko zamiast wydrukowanych kart macie puste kartki, a utwory losuje apka. Potrzebujecie jednego telefonu z Hipsterem i kontem Spotify Premium, małych kartek (po 10 na osobę) i czegoś do pisania.
+
+1. W apce naciśnijcie „Gra na kartkach, bez druku”, ustawcie, ilu was gra, i wybierzcie, z jakiej gry są utwory.
+2. Apka wylosuje po jednym roku dla każdego. Weź jeden, zapisz go na kartce i połóż ją przed sobą. To początek Twojej osi czasu.
+3. W swojej kolejce wylosuj utwór, posłuchaj i połóż pustą kartkę na swojej osi tam, gdzie według Ciebie pasuje.
+4. Naciśnij „Odkryj rok”. Jeśli pasuje do sąsiednich kartek, zapisz go i kartka zostaje. Jeśli nie, zabierz pustą kartkę.
+5. Podaj telefon następnej osobie. Wygrywa ten, kto pierwszy ma na osi 10 zapisanych kartek.
+
+Kolejki i wyniku pilnujecie sami. Animowana instrukcja jest w apce pod „Jak grać” i na [stronie](https://michalweiss.pl/hipster/#/jak-grac/kartki).
 
 ## Gra w podróży, bez kart
 
@@ -53,6 +65,8 @@ Odpowiedzi nie zna wcześniej nikt, także DJ.
 3. **Zmniejsz grę**, jeśli kart jest za dużo. Zostanie mniej więcej tyle samo z każdego roku. Publiczna gra zostaje cała: powstaje z niej osobna, mniejsza kopia.
 4. **Pobierz PDF.**
 
+**Zestaw z kilku gier:** na półce „Twoje gry” kliknij „Złóż z moich gier” i wybierz styl: Klasyk, Rodzinna, Młodzi albo Dla fanów. Strona dobierze karty mniej więcej po równo z każdego roku i zrobi z nich nową grę, a stare zostaną bez zmian. Kto zna utwór, wie z tagów na kartach: „zna prawie każdy”, „znają nastolatki”, „znają fani” i „dla koneserów”. Pierwszy tag to gatunek. Kart bez tych tagów nie bierze.
+
 Tytuły i lata są na stronie domyślnie ukryte, żeby twórca też mógł grać. W pliku PDF już są, więc drukuj bez przeglądania.
 
 **Ustawienia druku:**
@@ -64,8 +78,6 @@ Tytuły i lata są na stronie domyślnie ukryte, żeby twórca też mógł grać
 - Drukarka nie drukuje dwustronnie? Wybierz tam „Jednostronnie, do zgięcia”.
 
 ## Własna wersja Hipstera
-
-**Zestaw z kilku gier:** na półce „Twoje gry” kliknij „Złóż z moich gier” i wybierz styl: Klasyk, Rodzinna, Młodzi albo Dla fanów. Strona dobierze karty mniej więcej po równo z każdego roku i zrobi z nich nową grę, a stare zostaną bez zmian. Kto zna utwór, wie z tagów na kartach: „zna prawie każdy”, „znają nastolatki”, „znają fani” i „dla koneserów”. Pierwszy tag to gatunek. Kart bez tych tagów nie bierze.
 
 W folderze `web/` jest strona, a w `android/` apka. Nie ma serwera ani kont. Poniższe kroki są dla osoby, która chce mieć własną stronę i apkę.
 
@@ -138,7 +150,7 @@ keyPassword=…
 
 Git pomija klucz i ten plik, więc ich kopię trzymaj w bezpiecznym miejscu poza komputerem.
 
-Zbuduj planszę do gry w podróży, a potem apkę. Planszę buduj ponownie po każdej zmianie w `web/src/table`:
+Zbuduj planszę do gry w podróży razem z instrukcją gry na kartkach, a potem apkę. Planszę buduj ponownie po każdej zmianie w `web/src`:
 
 ```sh
 (cd ../web && npm ci && npm run table)

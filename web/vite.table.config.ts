@@ -10,6 +10,8 @@ export default defineConfig({
   build: {
     outDir: '../../../android/app/src/main/assets/table',
     emptyOutDir: true,
+    // Druga strona to instrukcja gry na kartkach. Otwiera ją sama apka.
+    rollupOptions: { input: ['index.html', 'jak-grac.html'].map((page) => `${import.meta.dirname}/src/table/${page}`) },
     assetsInlineLimit: 0,
     modulePreload: { polyfill: false },
     // Goście mają różne telefony, także starsze iPhone'y, które nie znają light-dark().

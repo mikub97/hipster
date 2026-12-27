@@ -10,6 +10,9 @@ data class Song(val id: String, val artist: String, val title: String, val year:
     fun shown() = SongView(artist, title, year)
 }
 
+/** Losuje najpierw rok, a potem utwór z tego roku, żeby lata były równe, nawet gdy w grze nie są. */
+fun List<Song>.pick(random: Random): Song = groupBy(Song::year).values.random(random).random(random)
+
 data class SongView(val artist: String, val title: String, val year: Int)
 data class GameInfo(val id: String, val name: String, val count: Int)
 
@@ -693,8 +696,7 @@ class Table(
         bump()
     }
 
-    /** Najpierw losuje rok, a potem kartę z tego roku, żeby lata były równe, nawet gdy w grze nie są. */
-    private fun take(): Song = rest.groupBy(Song::year).values.random(random).random(random).also(rest::remove)
+    private fun take(): Song = rest.pick(random).also(rest::remove)
 
     private fun pass() {
         val player = turn ?: return

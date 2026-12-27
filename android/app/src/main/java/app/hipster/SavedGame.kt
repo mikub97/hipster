@@ -36,11 +36,10 @@ class SavedGameFile(private val file: File, private val now: () -> Long = System
     } catch (_: JsonParseException) {
         null
     }
-
-    private companion object {
-        const val DAY_MS = 24 * 60 * 60 * 1_000L
-    }
 }
+
+/** Tyle czeka przerwana gra. */
+const val DAY_MS = 24 * 60 * 60 * 1_000L
 
 /** Zapisuje najpierw obok, żeby przerwany zapis nie popsuł poprzedniej treści. */
 fun File.writeWhole(text: String) {
