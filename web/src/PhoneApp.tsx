@@ -16,7 +16,7 @@ export function PhoneApp({ primary = false }: { primary?: boolean }) {
           <p>Potrzebujesz Androida 9 lub nowszego, aplikacji Spotify i konta Premium. Wyślij też twórcy gry adres e-mail swojego konta Spotify. Dopóki Cię nie doda, apka nie połączy się ze Spotify.</p>
           <div class="actions">
             <a class="button primary big" href={APK}>Pobierz apkę</a>
-            <span class="hint">Plik APK, ok. 44 MB. Jeśli czytasz to na komputerze, wejdź na telefonie na {location.host + location.pathname.replace(/\/$/, '')}</span>
+            <span class="hint">Plik APK, ok. 7,5 MB. Jeśli czytasz to na komputerze, wejdź na telefonie na {location.host + location.pathname.replace(/\/$/, '')}</span>
           </div>
           <div>
             <h3>Jak pozwolić na instalację</h3>
